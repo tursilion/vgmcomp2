@@ -87,6 +87,11 @@ string pads that duplicate stabs, reverse cymbals etc. are cut.
     0xfff, and warns "clipping bass") is a rumble/whoosh, not a note. Don't mute 0xfff rows
     blindly - a whole intro can vanish. Make them white noise at a custom shift (e.g. 0x1ff,
     tracked off tone 3 when it's free) following the FM volume.
+  - PSG noise tracking tone 3 imports as a custom shift (e.g. 15). Snap it to the nearest
+    fixed rate (16/32/64) unless the tracking matters: otherwise prepare4SN steals tone 3 for
+    the noise frequency and juggles the other tones between channels on every noise row.
+  - FM key-off/on retriggers leave 1-2 row dips to silence (real in the data - the importer
+    emulates release - but heard as hiccups on the SN) - bridge them (techniques, flicker).
   - Echo/delay pairs (same line 7-20 rows later), unison doubles and octave doubles are
     common: find them by lagged note matching before choosing parts. The PSG part is often a
     distinct arpeggio or counter line written for the SN - a good third part.

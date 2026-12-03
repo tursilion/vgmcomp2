@@ -104,7 +104,16 @@ usually envelope tails crossing the chip's quietest step, or a volume misread.
   pads, DMC); then `mutetones -SN` (smoothing gives rests volume - re-mute rows with
   frequency 0, otherwise counter 0 plays as the lowest note); then `despeckle` (mutes lone
   rows, fills single-row gaps with the same note on both sides).
-- A single silent row between two separate notes is articulation, not flicker - leave it.
+- A single silent row between two separate notes is articulation, not flicker - leave it -
+  except for FM sources. There, a 1-2 row dip to silence/near-silence between notes is a
+  key-off/on retrigger. vgm_md2psg emulates the YM2612 envelopes including release (volume is
+  the envelope level at the end of each tick), so the dip is real: a fast release runs out
+  before the next key-on. Still, on the SN it is heard as a "hiccup"/"frame drop" (Genesis
+  melody and bass lines had dozens): the once-per-frame sampling rounds a few ms of silence
+  up to a whole frame, the SN cuts/restarts with no attack or release ramp, and the parts that
+  covered the gap in the original (echo channels) are usually cut. Bridge those at import,
+  per FM channel, by holding the previous note at ~70% volume. PSG-sourced rests are written
+  articulation - leave them, even if 1-3 rows.
 - Re-run despeckle after cleardupes/merges, which can leave single-row scraps.
 
 ## Levels and balance
