@@ -72,6 +72,22 @@ regular 8+ row segments = doubling.
 
 ## Reducing parts to the chip's channels
 
+Choosing the melody: the busiest/loudest line is not always what the ear hears as the main
+part. A channel of rapid notes (a fast figure, a sequenced riff) is usually background; the
+slower singable line over it is the melody. Pick by role, and let the user's ear overrule.
+The melody choice matters doubly because the balance step keys everything to it.
+
+Bring back "pop": after the 3 parts are chosen, compare each dropped part against the kept
+ones over time (per 1-2s: note onsets and level). Look for
+- a dropped part that gets busy/loud in a section where a kept part goes nearly idle -> swap
+  it in for that section only (snap the boundaries to note starts);
+- kept parts silent for long stretches (intros before a part enters, gaps between phrases) ->
+  underlay a dropped part into those rests (6+ rows). Echo channels (the melody delayed
+  7-20 rows) are great here: in the melody's gaps they bring back the original's delay feel;
+  clear rows where the echo lands on the melody's own note (compare notes, not counters - FM
+  and PSG tunings differ by a count or two) and drop leftover 1-2 row scraps;
+- harmony/chord voices filling the melody's rests add depth.
+
 Identify roles first (chanstats.py pairwise unison/octave stats, per-section activity,
 note-change counts). Keep melody, bass, then the most characteristic third part. Typical
 cuts: octave-doubling sub-basses, echo copies (same line delayed), stereo doubles, sustained
@@ -92,6 +108,27 @@ usually envelope tails crossing the chip's quietest step, or a volume misread.
 - Re-run despeckle after cleardupes/merges, which can leave single-row scraps.
 
 ## Levels and balance
+
+**Balance by perceived prominence, not raw level.** This is the single biggest quality step
+after choosing the parts (on a full Genesis soundtrack the user called the difference "a world
+of difference"). Raw or peak-normalized levels leave backing parts at about the melody's level,
+and on a 3-voice square-wave chip anything near the lead's level fights it for attention -
+the tune stops reading as "melody plus accompaniment". Imported levels mislead in both
+directions: FM basses import far louder than the leads, PSG parts far quieter.
+- Melody on top; third part about 6dB under it, bass about 3dB under it - in *perceived*
+  terms. Correct each part's raw level difference to the melody for how the ear hears it:
+  - register: +1.2dB per octave above the melody (clamp +-5). Higher parts stand out; low
+    SN squares read thin, so a bass may sit numerically closer to the melody than a harmony.
+  - busyness: +1.5dB when a part has clearly more note onsets than the melody (arps, fast
+    figures pull attention even when quiet).
+  - sustain: +1dB when a part sounds clearly more of the time than the melody (pads mask).
+- Only cut backing; never push it up more than ~2dB, even if it measures quiet.
+- Then normalize the whole song on the melody's own average (about 185 linear = attenuation
+  1-2), not on the peak - one accent shouldn't make the song quiet. Cap peaks at 255.
+- Measure each part on its own notes. If rests were filled with material from other parts,
+  the fill rows dilute the averages and the levels come out wrong.
+- `scripts/balance.py melody third bass` does all of this. Expect cuts of 4-10dB on third
+  parts and 3-12dB on basses. If a song turns thin, change the targets (`-targets -5,-2`).
 
 - mod2psg's volume detector tracks peak-to-peak per wave cycle and misreads rippled waveforms
   (bass synths, FM basses, pads) as very quiet and jittery. Recent mod2psg versions remove DC

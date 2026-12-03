@@ -86,6 +86,14 @@ Details and reasoning for each are in `references/techniques.md`. The short vers
   as very quiet and jittery. Measure per instrument (`instlevels.py`), boost with `-volins`,
   pin `-vol <original auto scale>` (or mod2psg rescales everything back down), then
   `smoothvolume` + `mutetones -SN` (re-mute true rests) + `despeckle`.
+- **Balance by ear, not by numbers** - the biggest single improvement. Melody on top, third
+  part ~6dB and bass ~3dB under it in *perceived* level (correct raw levels for register,
+  busyness and sustain; only cut backing), then normalize on the melody's average. Backing at
+  the melody's raw level fights it for attention. `scripts/balance.py` - see techniques.
+- **Melody = what the ear follows**, not the busiest channel: rapid-note figures are background.
+- **Bring back the pop**: swap a dropped part in for a section where it shines and a kept part
+  idles; fill long rests (intros, phrase gaps) with dropped parts - echo channels in the
+  melody's gaps recreate the original's delay.
 - **Arpeggios sound harsher and louder** than a single note at the same volume - mix them
   well below (x0.4 was right in one tune) so they don't bury what's under them.
 - **Section fixes**: when one part is buried in one section only, use `scalesection.py`
@@ -107,6 +115,7 @@ Details and reasoning for each are in `references/techniques.md`. The short vers
 
 ## 5. Scripts (in `scripts/`)
 
+Levels: `balance.py` (perceived-prominence balance; run before rest fills).
 Analysis: `modinfo.py`, `sampletune.py`, `chanstats.py`, `instlevels.py`, `findloop.py`,
 `detunetest.py`, `checkpsg.py`, `notes.py`.
 Editing (each keeps a `.old` backup): `foldoctave.py`, `newestwins.py`, `scalesection.py`,

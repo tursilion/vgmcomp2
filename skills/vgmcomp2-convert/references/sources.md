@@ -73,11 +73,23 @@ string pads that duplicate stabs, reverse cymbals etc. are cut.
 
 `vgm_id file.vgz` lists chips. Then the matching importer: `vgm_psg2psg` (SN), `vgm_ay2psg`,
 `vgm_nes2psg`, `vgm_gb2psg`, `vgm_md2psg` (Genesis YM2612 + SN), `vgm_pokey2psg`.
-- Genesis: FM channels first (ton00-05), DAC if used, then the PSG tones and noise. FM
-  channel volumes come out far lower than the PSG's - rebalance. FM drum channels (low
-  E1-ish hits every few rows plus pitch sweeps) belong on the noise channel: copy the tone
-  file to a `_noi` name, `fixsnnoise`, `mergenoise` with the PSG noise. Genesis tunes often
-  have detuned/echo pairs of FM channels (one is cut) and a PSG part written for the SN.
+- Genesis: FM channels first (ton00-05), DAC if used, then the PSG tones and noise. Skipped
+  (empty) channels don't get a number, so check the importer's "Writing channel N as" lines
+  (don't use -q the first time). Channel levels mislead in both directions - FM basses loud,
+  PSG and leads quiet - balance by perceived prominence (techniques).
+  - Drums may be all FM (no DAC: check for 0x67 data blocks / 0x80-0x8f writes). FM drum
+    channels show pitch sweeps (a hit starting near C4-E3 falling an octave+ in ~15 rows),
+    many big pitch steps and fast decays; fixed-pitch percussive channels are hats/snares.
+    `fixsnnoise` maps by raw counter, which is meaningless for FM tones - instead map each
+    hit by its starting pitch (high start = snare 32, low = kick 64, fixed-pitch = 16), set
+    the retrigger flag on each hit and give it a short decay (FM release tails would hiss).
+  - FM noise effects: a channel playing far below audible pitch (the importer clips it to
+    0xfff, and warns "clipping bass") is a rumble/whoosh, not a note. Don't mute 0xfff rows
+    blindly - a whole intro can vanish. Make them white noise at a custom shift (e.g. 0x1ff,
+    tracked off tone 3 when it's free) following the FM volume.
+  - Echo/delay pairs (same line 7-20 rows later), unison doubles and octave doubles are
+    common: find them by lagged note matching before choosing parts. The PSG part is often a
+    distinct arpeggio or counter line written for the SN - a good third part.
 - NES: squares, triangle, noise, DMC. The DMC is often a sampled bass (Sunsoft) - keep it;
   its level jitters (smooth if it flickers). Triangle may be fills or bass.
 - Parts written natively for an SN (Genesis/SMS PSG) need little more than levels.
