@@ -9,6 +9,9 @@ vgm_md2psg, including Tursi's changes for volume extraction:
 
 Interpolation is never enabled by vgm_md2psg, and the timers have no effect
 on the output, so those parts are not included.
+
+The Gens YM2612 core is by Stephane Dallongeville (Gens project), and this port
+is licensed under the GNU GPL version 2, as is vgm_md2psg - see ym2612.LICENSE.
 """
 
 import math

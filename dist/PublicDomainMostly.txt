@@ -7,29 +7,46 @@ But, if you care to give me a thanks in your production, "Tursi" will do. ;)
 
 Current Exceptions:
 
-    Players/PCAY and the resulting PCAY.exe are required to be licensed as GPL version 2, because GPL trumps all.
-    You'll find the required "COPYING" file in that folder. This was because I didn't want to write an AY chip 
-    emulator. 
-    
-    Players/PCSID and the resulting PCSID.exe are required to be licensed as GPL version 2, because GPL trumps all.
-    You'll find the required "COPYING" file in that folder. This was because I didn't want to write a SID chip 
-    emulator.
+    Players/Samples/PCAY and the resulting PCAY.exe are required to be licensed as GPL version 2, because GPL
+    trumps all. You'll find the required "COPYING.txt" file in that folder. This was because I didn't want to
+    write an AY chip emulator.
 
-    That said, the shared /CPlayer/ files are therefore dual licensed - GPLv2 when part of PCAY or PCSID and Public 
-    Domain when they are not. :p 
+    Players/Samples/PCSID and the resulting PCSID.exe are required to be licensed as GPL version 2, because GPL
+    trumps all. You'll find the required "COPYING" file in that folder. This was because I didn't want to write
+    a SID chip emulator.
 
-    mod2psg and the resulting mod2psg.exe contain KISS-FFT by Mark Borgerding, and his copyright notice must
-    be included. See mod2psg\kissfft\BSD-3-Clause. Obviously my PD assertion does not apply to KISS-FFT.
+    That said, the shared /CPlayer/ files are therefore dual licensed - GPLv2 when part of PCAY or PCSID and Public
+    Domain when they are not. :p
 
-    sid2psg contains csid, which is licensed under the "WTF" license, which simply requests that I mention
-    it was created by Hermit (Mihaly Horvath). It's thus not quite PD. Unfortunately his website seems to 
-    be gone. Thank you Hermit!
+    mod2psg uses libxmp (Extended Module Player) by Claudio Matsuoka and Hipolito Carraro Jr, which is under
+    the MIT license. The Windows build of the library, tools/vgmlib/libxmp/libxmp.dll, is included, and its
+    copyright notice in tools/vgmlib/libxmp/COPYING must be kept with it. Obviously my PD assertion does not
+    apply to libxmp.
 
-    voice2psg includes the GPLv3 library GIST, and therefore that application is under the GPLv3 license as well,
-    because GPLv3 ensured that even libraries can dominate the application they are included in. 
+    sid2psg contains csid (ported to Python as tools/vgmlib/csid.py), which is licensed under the "WTF" license,
+    which simply requests that I mention it was created by Hermit (Mihaly Horvath). It's thus not quite PD.
+    Unfortunately his website seems to be gone. Thank you Hermit!
 
-    vgm_md2psg uses the YM2612 emulator from Gens-Kmod, which enforces a GPLv2 license on this tool. It is, 
-    of course, somewhat modified for my uses here.
+    vgm_md2psg uses the YM2612 emulator from Gens-Kmod (ported to Python as tools/vgmlib/ym2612.py), which
+    enforces a GPLv2 license on this tool. It is, of course, somewhat modified for my uses here. The license
+    is in tools/vgmlib/ym2612.LICENSE.
+
+    The Python tools need some packages that you install yourself (numpy, mido, and optionally sounddevice).
+    They are not part of VGMComp2 and keep their own licenses.
+
+Legacy C tools (the original versions, archived in the legacy folder):
+
+    The legacy mod2psg and the resulting mod2psg.exe contain KISS-FFT by Mark Borgerding, and his copyright
+    notice must be included. See legacy/mod2psg/kissfft/BSD-3-Clause. Obviously my PD assertion does not
+    apply to KISS-FFT. (It also uses libmodplug, which is public domain.)
+
+    The legacy sid2psg contains csid, as above.
+
+    The legacy voice2psg includes the GPLv3 library GIST, and therefore that application is under the GPLv3
+    license as well, because GPLv3 ensured that even libraries can dominate the application they are included
+    in. The Python voice2psg does not use GIST, so this does not apply to it.
+
+    The legacy vgm_md2psg uses the YM2612 emulator from Gens-Kmod, as above (GPLv2, see legacy/vgm_md2psg/LICENSE).
 
 NOTE NOTE! The author disclaims all liability for your use of this code! I don't know what kind of world-changing
 cancer-curing feline-stroking evil good deed you are able to do with a retro 8-bit music player, but it's not on me.

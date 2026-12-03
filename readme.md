@@ -1,4 +1,4 @@
-20260723
+20261202
 
 \*\* TI-99/4A \*\*
 This code is intended to be used with the version 1.30 patches to GCC 4.4.0 as described in this thread on AtariAge:
@@ -9,7 +9,7 @@ https://github.com/mburkley/tms9900-gcc
 \*\* ColecoVision \*\*
 This code is tested with SDCC dated 20230715
 
-This is a tool suite for converting and editting music for the SN76489 and compatible sound chips. It does NOT include a tracker, but rather seeks to be able to adapt music from other trackers for use.
+This is a tool suite for converting and editing music for the SN76489 and compatible sound chips. It does NOT include a tracker, but rather seeks to be able to adapt music from other trackers for use.
 
 Currently, imports are available for VGM (SN PSG, AY-8910 PSG, Gameboy DMG, MegaDrive/Genesis YM2612, NES APU, and Pokey), MOD files (many formats), and SID files (with varying degrees of success). The output of the importer is a set of text files containing frequency and volume data, which is designed to be easily manipulated. Almost 40 tools for manipulating the data are provided.
 
