@@ -1,19 +1,21 @@
 # Toolchain reference and gotchas
 
-All tools are in the vgmcomp2 `Release` folder (Windows exes). Run any tool without
+All tools are Python scripts in the vgmcomp2 `tools` folder (`python <vgmcomp2>/tools/<tool>.py`);
+older installs have the same tools as Windows exes in `Release`. Run any tool without
 arguments for its usage. Channel files are `<prefix>_tonNN.60hz` / `_noiNN.60hz`: one row
-per 1/60s, `0x<freq>,0x<vol>`; noise flags in the upper bits (0x10000 retrigger, 0x100000
-periodic). All channel files of a song must have the same row count.
+per 1/60s, `0x<freq>,0x<vol>`; noise flags in the upper bits (0x10000 retrigger, 0x20000
+periodic, 0x40000 map to channel 3). All channel files of a song must have the same row count.
 
 ## Importers
 | Tool | Notes |
 |---|---|
-| mod2psg [opts] file | -forcenoise/-forcetone (one instrument per flag!), -forcefreq ins rate, -tuneins ins f, -volins ins f, -vol f (pins auto scale), -speedscale, -d debug |
+| mod2psg [opts] file | -forcenoise/-forcetone (one instrument per flag!), -forcefreq ins rate (decimal), -tuneins ins f, -volins ins f, -vol f (pins auto scale), -speedscale, -d debug. Python version plays via libxmp (MOD/S3M/XM/IT and many more): close to, not identical to, the old exe - an auto scale pinned with the old exe may need rechecking |
 | midi2psg.py [opts] file.mid | -poly n, -partpoly track n, -bendrange n; speed/decay scale positional |
 | vgm_psg2psg / vgm_ay2psg / vgm_md2psg / vgm_nes2psg / vgm_gb2psg / vgm_pokey2psg | -add n to offset channel numbers when combining chips |
 | sid2psg -len s [-subtune n] file.sid | length mandatory |
-| voice2psg [-channels n] file.wav | basic; the skill's voice2psg_proto.py is better |
-| nsf2vgm.py (this skill) | NSF -> VGM for vgm_nes2psg |
+| voice2psg [-channels n] [-mode lpc] [-noise] file.wav | Python version is the improved one (old exe: loudest FFT bins only) |
+| drums2noise file.wav | drum loop sample -> noise channel |
+| nsf2vgm.py | NSF -> VGM for vgm_nes2psg |
 
 ## Editing tools (most rename the input to an .xxx.old backup)
 | Tool | What it does | Gotcha |
@@ -34,7 +36,7 @@ periodic). All channel files of a song must have the same row count.
 | bass2noise / noise2bass | bass <-> periodic SN noise | |
 | trimsilence ch / padsilence | whole song | |
 | changespeed ch hz | resample whole song | |
-| reducetonecnt / reducevolumecnt | fit 256 note limit / compress better | for vgmcomp2 packing |
+| reducetonecnt / reducevolumecnt | fit 256 note limit / compress better | for vgmcomp2 packing; reducetonecnt now really snaps near-musical notes (-nosnap to disable) |
 
 Backup collisions: most editing tools refuse to overwrite an existing backup (error code 17).
 When a tool runs twice on one file, rename the previous backup first, e.g. in a .cmd:
@@ -44,8 +46,9 @@ generated `*.60hz*` files so stale backups never block a run.
 ## Prepare, play, pack
 - `prepare4SN t1 t2 t3 noise out` / `prepare4AY ...` / `prepare4SID v1 v2 v3 out` - any input
   may be `-`. Output length = shortest input.
-- `testPlayer [-sn|-ay] <prefix | prepared file | files...>` - plays channel files by prefix
-  (e.g. `SONG.MOD`) or a prepared file; -sn/-ay enforce chip limits. Windows only.
+- `testPlayer [-sn|-ay] [-wav out.wav] <prefix | prepared file | files...>` - plays channel
+  files by prefix (e.g. `SONG.MOD`) or a prepared file; -sn/-ay enforce chip limits. -wav
+  writes a WAV instead of playing (Python version, any OS).
 - `psg2vgm` - back to VGM for listening elsewhere.
 - `vgmcomp2 -sn|-ay|-sid in.psg ... out.sbf` - compression (the final step, often not
   needed while arranging). `bestPacker` tries song combinations.
@@ -55,23 +58,25 @@ generated `*.60hz*` files so stale backups never block a run.
 ```bat
 @echo off
 rem Convert SONG.MOD to SN (song.snpsg). Paths are relative to this folder.
-set R=<path to vgmcomp2>\Release
+rem R runs a vgmcomp2 tool: %R%\mod2psg.py ... (legacy exes: set R=<path>\Release and drop .py)
+set R=python <path to vgmcomp2>\tools
 set S=<path to this skill>\scripts
 set N=SONG.MOD
 del /q %N%_*.60hz* 2>nul
 rem why: ...
-%R%\mod2psg -forcenoise 2 -forcefreq 2 64 -tuneins 4 0.993 %N%
+%R%\mod2psg.py -forcenoise 2 -forcefreq 2 64 -tuneins 4 0.993 %N%
 python %S%\foldoctave.py 0x3ff %N%_ton02.60hz
-%R%\smoothvolume %N%_ton02.60hz
-%R%\mutetones -SN %N%_ton02.60hz
+%R%\smoothvolume.py %N%_ton02.60hz
+%R%\mutetones.py -SN %N%_ton02.60hz
 call :dupes 00 01 1
-%R%\prepare4SN %N%_ton00.60hz %N%_ton01.60hz %N%_ton02.60hz %N%_noi04.60hz song.snpsg
+%R%\prepare4SN.py %N%_ton00.60hz %N%_ton01.60hz %N%_ton02.60hz %N%_noi04.60hz song.snpsg
 goto :eof
 
 :dupes
-%R%\cleardupes %N%_ton%1.60hz %N%_ton%2.60hz
+%R%\cleardupes.py %N%_ton%1.60hz %N%_ton%2.60hz
 move /y %N%_ton%1.60hz.dupes.old %N%_ton%1.60hz.dupes%3.old >nul
 move /y %N%_ton%2.60hz.dupes.old %N%_ton%2.60hz.dupes%3.old >nul
 goto :eof
 ```
 Use CRLF line endings for .cmd files. `%%` must be doubled inside .cmd for literal percent.
+Don't call the `tools\<tool>.cmd` launchers from a .cmd without `call` - control never returns.

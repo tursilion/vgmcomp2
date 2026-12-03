@@ -1,0 +1,4 @@
+# Most tools need only the Python 3 standard library (3.8 or later).
+numpy           # mod2psg, voice2psg, drums2noise, testPlayer, vgm_md2psg (fast YM2612 path)
+mido            # midi2psg
+sounddevice     # optional: testPlayer audio output (falls back to winsound or a system player)

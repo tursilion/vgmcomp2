@@ -3,23 +3,23 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.11.35312.102
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "testPlayer", "testPlayer\testPlayPSG.vcxproj", "{D147FE48-6FCE-4D40-A4B7-2015F928603D}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "testPlayer", "legacy\testPlayer\testPlayPSG.vcxproj", "{D147FE48-6FCE-4D40-A4B7-2015F928603D}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_psg2psg", "vgm_psg2psg\vgm_psg2psg.vcxproj", "{E8E19087-1527-41CA-AAD0-53680DDE5B11}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_psg2psg", "legacy\vgm_psg2psg\vgm_psg2psg.vcxproj", "{E8E19087-1527-41CA-AAD0-53680DDE5B11}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_ay2psg", "vgm_ay2psg\vgm_ay2psg.vcxproj", "{C953C8D9-E80D-4B3D-86BB-C5B1C1B6875A}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_ay2psg", "legacy\vgm_ay2psg\vgm_ay2psg.vcxproj", "{C953C8D9-E80D-4B3D-86BB-C5B1C1B6875A}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_id", "vgmid\vgm_id.vcxproj", "{3EFFE07D-25B0-4CD6-9584-D726B08D2300}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_id", "legacy\vgmid\vgm_id.vcxproj", "{3EFFE07D-25B0-4CD6-9584-D726B08D2300}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "prepare4SN", "prepare4SN\prepare4PSG.vcxproj", "{DD7CA84E-4602-4AC3-BEF5-74BCCD7451D2}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "prepare4SN", "legacy\prepare4SN\prepare4PSG.vcxproj", "{DD7CA84E-4602-4AC3-BEF5-74BCCD7451D2}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_gb2psg", "vgm_gb2psg\vgm_gb2psg.vcxproj", "{C3F09F97-FA65-4547-BE59-6C6AF2B5D04A}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_gb2psg", "legacy\vgm_gb2psg\vgm_gb2psg.vcxproj", "{C3F09F97-FA65-4547-BE59-6C6AF2B5D04A}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_pokey2psg", "vgm_pokey2psg\vgm_pokey2psg.vcxproj", "{3656274E-09E7-448A-8E0A-1A87C57281E5}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_pokey2psg", "legacy\vgm_pokey2psg\vgm_pokey2psg.vcxproj", "{3656274E-09E7-448A-8E0A-1A87C57281E5}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_nes2psg", "vgm_nes2psg\vgm_nes2psg.vcxproj", "{BE8572BB-4415-48D6-AEE0-FC27A74C3CED}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_nes2psg", "legacy\vgm_nes2psg\vgm_nes2psg.vcxproj", "{BE8572BB-4415-48D6-AEE0-FC27A74C3CED}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgmcomp2", "vgmcomp2\vgmcomp2.vcxproj", "{12A01668-FF88-4A88-8AC5-394B447B2D7E}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgmcomp2", "legacy\vgmcomp2\vgmcomp2.vcxproj", "{12A01668-FF88-4A88-8AC5-394B447B2D7E}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Players", "Players", "{17620A3A-947D-4A8C-8D6F-8418F127E2AB}"
 EndProject
@@ -39,7 +39,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "LICENSE", "LICENSE", "{8F2A
 		dist\PublicDomainMostly.txt = dist\PublicDomainMostly.txt
 	EndProjectSection
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "prepare4AY", "prepare4AY\prepare4AY.vcxproj", "{066D0D1B-F97E-424E-910A-58E8D5587935}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "prepare4AY", "legacy\prepare4AY\prepare4AY.vcxproj", "{066D0D1B-F97E-424E-910A-58E8D5587935}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{74DA6445-7D10-4055-AF3A-F48DF65572B7}"
 	ProjectSection(SolutionItems) = preProject
@@ -47,11 +47,11 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		readme.md = readme.md
 	EndProjectSection
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "psg2vgm", "psg2vgm\psg2vgm.vcxproj", "{B4D73B08-66FD-4BE3-8FD9-53B1193E518F}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "psg2vgm", "legacy\psg2vgm\psg2vgm.vcxproj", "{B4D73B08-66FD-4BE3-8FD9-53B1193E518F}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AnalyzeStream", "AnalyzeStream\AnalyzeStream.vcxproj", "{9A7B3DFD-4F72-4D9D-9611-BB733ED64621}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AnalyzeStream", "legacy\AnalyzeStream\AnalyzeStream.vcxproj", "{9A7B3DFD-4F72-4D9D-9611-BB733ED64621}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "prepare4SID", "prepare4SID\prepare4SID.vcxproj", "{C887944E-AD9B-4C5E-91B6-B04F4E5B35CE}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "prepare4SID", "legacy\prepare4SID\prepare4SID.vcxproj", "{C887944E-AD9B-4C5E-91B6-B04F4E5B35CE}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PlayerSamples", "PlayerSamples", "{2A023C95-5B26-4C4C-838E-77468DD1C9D4}"
 EndProject
@@ -154,21 +154,21 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "TISNSID", "TISNSID", "{D009
 		Players\Samples\TISNSID\wbsn.c = Players\Samples\TISNSID\wbsn.c
 	EndProjectSection
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "mod2psg", "mod2psg\mod2psg.vcxproj", "{A8AE6659-CFC8-45AB-8292-867E4236C223}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "mod2psg", "legacy\mod2psg\mod2psg.vcxproj", "{A8AE6659-CFC8-45AB-8292-867E4236C223}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "arptones", "arptones\arptones.vcxproj", "{FC94BE80-16DB-4078-9172-18F1246D0778}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "arptones", "legacy\arptones\arptones.vcxproj", "{FC94BE80-16DB-4078-9172-18F1246D0778}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "mergenoise", "mergenoise\mergenoise.vcxproj", "{765A133F-BE53-48E0-B1E0-2394188F9794}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "mergenoise", "legacy\mergenoise\mergenoise.vcxproj", "{765A133F-BE53-48E0-B1E0-2394188F9794}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "smoothvolume", "smoothvolume\smoothvolume.vcxproj", "{D03EC33C-76CE-4FD5-A9B6-87AA9B631E6D}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "smoothvolume", "legacy\smoothvolume\smoothvolume.vcxproj", "{D03EC33C-76CE-4FD5-A9B6-87AA9B631E6D}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Converters", "Converters", "{C61D286B-17D5-4238-AB62-DF4DF9865169}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tools", "Tools", "{9CC5C3AC-84E2-4803-9CEF-BF627BB2C8E1}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "arp3tones", "arp3tones\arp3tones.vcxproj", "{A66C117C-4FFD-4ACD-8F28-271BD074FA1C}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "arp3tones", "legacy\arp3tones\arp3tones.vcxproj", "{A66C117C-4FFD-4ACD-8F28-271BD074FA1C}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "cleardupes", "cleardupes\cleardupes.vcxproj", "{8CEB3E5A-E4F9-4192-A995-15931D679455}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "cleardupes", "legacy\cleardupes\cleardupes.vcxproj", "{8CEB3E5A-E4F9-4192-A995-15931D679455}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "libcolecovgm2", "libcolecovgm2", "{B63EF47F-D767-4CD1-BD3F-6AE36A776FE8}"
 	ProjectSection(SolutionItems) = preProject
@@ -213,7 +213,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ColecoAY", "ColecoAY", "{C1
 		Players\Samples\ColecoAY\Makefile = Players\Samples\ColecoAY\Makefile
 	EndProjectSection
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "scalepitch", "scalepitch\scalepitch.vcxproj", "{DF4D72FB-CA12-4716-B537-D583CC0FC2EB}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "scalepitch", "legacy\scalepitch\scalepitch.vcxproj", "{DF4D72FB-CA12-4716-B537-D583CC0FC2EB}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ColecoSNAY", "ColecoSNAY", "{DE26F071-E6A0-4A2C-8B61-973533647F93}"
 	ProjectSection(SolutionItems) = preProject
@@ -240,45 +240,45 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "QuickPlayer", "Players\Samp
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "quickplayercmd", "Players\Samples\quickplayercmd\quickplayercmd.vcxproj", "{7DB268DF-D117-40C0-97C8-9137C4BE3984}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "sid2psg", "sid2psg\sid2psg.vcxproj", "{D24ECB66-303C-4E77-AF14-3088486A38F7}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "sid2psg", "legacy\sid2psg\sid2psg.vcxproj", "{D24ECB66-303C-4E77-AF14-3088486A38F7}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "voice2psg", "voice2psg\voice2psg.vcxproj", "{11BBB2DD-B55E-4B54-B24D-448B74E994E2}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "voice2psg", "legacy\voice2psg\voice2psg.vcxproj", "{11BBB2DD-B55E-4B54-B24D-448B74E994E2}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "changespeed", "changespeed\changespeed.vcxproj", "{FDCA8E99-8563-4DB1-9D7E-4182D3183BE7}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "changespeed", "legacy\changespeed\changespeed.vcxproj", "{FDCA8E99-8563-4DB1-9D7E-4182D3183BE7}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "reducevolumecnt", "reducevolumecnt\reducevolumecnt.vcxproj", "{40F31361-2550-4080-8A84-71A1AAB14FA7}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "reducevolumecnt", "legacy\reducevolumecnt\reducevolumecnt.vcxproj", "{40F31361-2550-4080-8A84-71A1AAB14FA7}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "reducetonecnt", "reducetonecnt\reducetonecnt.vcxproj", "{A4CD940E-BD27-4D83-8C1A-9CBFC0C89025}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "reducetonecnt", "legacy\reducetonecnt\reducetonecnt.vcxproj", "{A4CD940E-BD27-4D83-8C1A-9CBFC0C89025}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "scalevolume", "scalevolume\scalevolume.vcxproj", "{70C53AA3-0421-445D-AC4C-8B2CF355543E}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "scalevolume", "legacy\scalevolume\scalevolume.vcxproj", "{70C53AA3-0421-445D-AC4C-8B2CF355543E}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "cliptones", "cliptones\cliptones.vcxproj", "{EAC1F64C-E88E-464F-A955-9ADDA19DFBC5}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "cliptones", "legacy\cliptones\cliptones.vcxproj", "{EAC1F64C-E88E-464F-A955-9ADDA19DFBC5}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "mutetones", "mutetones\mutetones.vcxproj", "{B25D00A7-A1C9-4DAA-8646-7CF672259312}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "mutetones", "legacy\mutetones\mutetones.vcxproj", "{B25D00A7-A1C9-4DAA-8646-7CF672259312}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_md2psg", "vgm_md2psg\vgm_md2psg.vcxproj", "{D0A45F1A-92D0-4610-9CDC-15C011731651}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vgm_md2psg", "legacy\vgm_md2psg\vgm_md2psg.vcxproj", "{D0A45F1A-92D0-4610-9CDC-15C011731651}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "underlaytones", "underlaytones\underlaytones.vcxproj", "{73109007-B403-4B80-BDB4-18198DB030FC}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "underlaytones", "legacy\underlaytones\underlaytones.vcxproj", "{73109007-B403-4B80-BDB4-18198DB030FC}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "bass2noise", "bass2noise\bass2noise.vcxproj", "{592631B1-8415-4DDB-9307-5227F231697D}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "bass2noise", "legacy\bass2noise\bass2noise.vcxproj", "{592631B1-8415-4DDB-9307-5227F231697D}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "despeckle", "despeckle\despeckle.vcxproj", "{9B1F4236-9F92-4ED3-BD99-D8C3458E763D}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "despeckle", "legacy\despeckle\despeckle.vcxproj", "{9B1F4236-9F92-4ED3-BD99-D8C3458E763D}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "findmuted", "findmuted\findmuted.vcxproj", "{A899979C-FCB3-4BE2-A79A-BC6DCC8F113A}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "findmuted", "legacy\findmuted\findmuted.vcxproj", "{A899979C-FCB3-4BE2-A79A-BC6DCC8F113A}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "fixsnnoise", "fixsnnoise\fixsnnoise.vcxproj", "{F90769C9-F46F-4D4D-8349-EACF3423EED0}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "fixsnnoise", "legacy\fixsnnoise\fixsnnoise.vcxproj", "{F90769C9-F46F-4D4D-8349-EACF3423EED0}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "clipmaxvol", "clipmaxvol\clipmaxvol.vcxproj", "{FE1F0A6D-FE67-4B9D-9FEC-D8A9E5C9593E}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "clipmaxvol", "legacy\clipmaxvol\clipmaxvol.vcxproj", "{FE1F0A6D-FE67-4B9D-9FEC-D8A9E5C9593E}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "forcenoisetype", "forcenoisetype\forcenoisetype.vcxproj", "{6E0D6B31-75F1-478D-9865-5A4606718CCF}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "forcenoisetype", "legacy\forcenoisetype\forcenoisetype.vcxproj", "{6E0D6B31-75F1-478D-9865-5A4606718CCF}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "trimsilence", "trimsilence\trimsilence.vcxproj", "{6C80A6C0-5819-4235-9E33-E69C7A831D50}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "trimsilence", "legacy\trimsilence\trimsilence.vcxproj", "{6C80A6C0-5819-4235-9E33-E69C7A831D50}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "padsilence", "padsilence\padsilence.vcxproj", "{CD06B18D-F871-4D28-838E-1DE486B2F5C6}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "padsilence", "legacy\padsilence\padsilence.vcxproj", "{CD06B18D-F871-4D28-838E-1DE486B2F5C6}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "bestPacker", "bestPacker\bestPacker.vcxproj", "{937E1C62-E21A-4D45-974C-ACE39DB38AD3}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "bestPacker", "legacy\bestPacker\bestPacker.vcxproj", "{937E1C62-E21A-4D45-974C-ACE39DB38AD3}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "maximizevolume", "maximizevolume\maximizevolume.vcxproj", "{32AFABAE-221F-4204-B2AC-8C30FEF8BA3A}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "maximizevolume", "legacy\maximizevolume\maximizevolume.vcxproj", "{32AFABAE-221F-4204-B2AC-8C30FEF8BA3A}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ti_raw", "ti_raw", "{B7957B0D-3AB6-4B22-A224-45ECD0E4C2C3}"
 	ProjectSection(SolutionItems) = preProject
@@ -312,13 +312,13 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "sample", "sample", "{C4B08B
 		Players\ti_xb\XBSample\xbload.txt = Players\ti_xb\XBSample\xbload.txt
 	EndProjectSection
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "psg2soundlist", "psg2soundlist\psg2soundlist.vcxproj", "{6EDEE156-D771-4243-811C-83DF6C109F0C}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "psg2soundlist", "legacy\psg2soundlist\psg2soundlist.vcxproj", "{6EDEE156-D771-4243-811C-83DF6C109F0C}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "soundlist2psg", "soundlist2psg\soundlist2psg.vcxproj", "{D8027363-83DB-4042-80EB-9407CD094B99}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "soundlist2psg", "legacy\soundlist2psg\soundlist2psg.vcxproj", "{D8027363-83DB-4042-80EB-9407CD094B99}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "retunenoise", "retunenoise\retunenoise.vcxproj", "{FA9D454C-2331-4795-B320-7BA21641624C}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "retunenoise", "legacy\retunenoise\retunenoise.vcxproj", "{FA9D454C-2331-4795-B320-7BA21641624C}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "splitter", "splitter\splitter.vcxproj", "{82D06D07-C6F5-492A-B012-B24A2B6BADD1}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "splitter", "legacy\splitter\splitter.vcxproj", "{82D06D07-C6F5-492A-B012-B24A2B6BADD1}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "libgbavgm2", "libgbavgm2", "{23B4952B-3A3F-4B24-80B6-5F582DD35955}"
 	ProjectSection(SolutionItems) = preProject
@@ -336,11 +336,11 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "libgbavgm2", "libgbavgm2", 
 		Players\libgbavgm2\tursigb.h = Players\libgbavgm2\tursigb.h
 	EndProjectSection
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "tremolo", "tremolo\tremolo.vcxproj", "{71C53AA3-0421-445D-AC4C-8B2CF355543E}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "tremolo", "legacy\tremolo\tremolo.vcxproj", "{71C53AA3-0421-445D-AC4C-8B2CF355543E}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "fadevolume", "fadevolume\fadevolume.vcxproj", "{9AE18F17-D1C2-4989-B514-4F34BD099047}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "fadevolume", "legacy\fadevolume\fadevolume.vcxproj", "{9AE18F17-D1C2-4989-B514-4F34BD099047}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "noise2bass", "noise2bass\noise2bass.vcxproj", "{6EE03AC2-50D7-4F6E-843E-08868E6ADA8D}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "noise2bass", "legacy\noise2bass\noise2bass.vcxproj", "{6EE03AC2-50D7-4F6E-843E-08868E6ADA8D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

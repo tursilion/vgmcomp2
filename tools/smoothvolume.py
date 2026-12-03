@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""smoothvolume - performs a smoothing function on the volume channel of a file.
+Useful for noisy converters like mod2psg."""
+
+import sys
+from vgmlib import out, cint
+from vgmlib.single import skip_dash_args, load_single, save_single
+
+RENAME = ".smooth.old"
+MODE_AVERAGE, MODE_HERMITE, MODE_CUBIC = range(3)
+
+
+def main(argv):
+    out("VGMComp2 Volume Smoothing Tool - v20200919 (Python)\n\n")
+
+    if len(argv) < 2:
+        out("smoothvolume [-hermite|-cubic] <channel input>\n")
+        out("Performs a smoothing function on the volume component.\n")
+        out("Original file is renamed to " + RENAME + "\n")
+        out("-hermite - Use a Hermite interpolation instead of average\n")
+        out("-cubic - use a cubic interpolation instead of average\n")
+        return 1
+
+    opts = {'mode': MODE_AVERAGE}
+
+    def opt(a):
+        if a == '-hermite':
+            opts['mode'] = MODE_HERMITE
+            out("Using Hermite interpolation\n")
+        elif a == '-cubic':
+            opts['mode'] = MODE_CUBIC
+            out("Using Cubic interpolation\n")
+        return None
+
+    arg, rc = skip_dash_args(argv, 1, opt)
+    if rc is not None:
+        return rc
+    mode = opts['mode']
+
+    r = load_single(argv, arg, RENAME)
+    if isinstance(r, int):
+        return r
+    name, dat, vol, row = r
+    out("Imported %d rows\n" % row)
+
+    # just process the volume through the smoothing function. Note this skips
+    # the first 2 and last 2 samples, so make sure it starts and ends at zero.
+    # Muting rather than changing length because accidentally changing only
+    # one channel is bad
+    if vol[0] != 0 or vol[1] != 0:
+        out("Warning: Channel does not start at 0 volume, muting start\n")
+        vol[0] = 0
+        vol[1] = 0
+    if vol[row - 1] != 0 or vol[row - 2] != 0:
+        out("Warning: Channel does not end at 0 volume, muting end\n")
+        vol[row - 1] = 0
+        vol[row - 2] = 0
+
+    changed = 0
+    clipped = 0
+    V = vol
+    for idx in range(2, row - 2):
+        oldVol = V[idx]
+        if mode == MODE_HERMITE:
+            # a Hermite interpolation curve, idx == x2
+            c0 = float(V[idx - 1])
+            c1 = 0.5 * (V[idx] - V[idx - 2])
+            c2 = V[idx - 2] - (2.5 * V[idx - 1]) + (2 * V[idx]) - (0.5 * V[idx + 1])
+            c3 = (0.5 * (V[idx + 1] - V[idx - 2])) + (1.5 * (V[idx - 1] - V[idx]))
+            # take from 0.5 between x1 and x2
+            V[idx] = cint((((((c3 * .5) + c2) * .5) + c1) * .5) + c0 + 0.5)
+        elif mode == MODE_CUBIC:
+            # cubic interpolation idx == x2
+            a0 = float(V[idx + 1] - V[idx] - V[idx - 2] + V[idx])
+            a1 = V[idx - 2] - V[idx - 1] - a0
+            a2 = float(V[idx] - V[idx - 2])
+            a3 = float(V[idx - 1])
+            t = 0.5
+            V[idx] = cint(0.5 + ((a0 * (t * t * t)) + (a1 * (t * t)) + (a2 * t) + a3))
+        else:
+            # average of three points
+            avg = (V[idx - 1] + V[idx] + V[idx + 1]) / 3.0
+            V[idx] = cint(avg + 0.5)
+        if V[idx] > 255:
+            clipped += 1
+            V[idx] = 255
+        if V[idx] < 0:
+            clipped += 1
+            V[idx] = 0
+        if V[idx] != oldVol:
+            changed += 1
+    out("%d volumes updated\n" % changed)
+    out("%d volumes clipped\n" % clipped)
+
+    return save_single(name, dat, vol, row)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

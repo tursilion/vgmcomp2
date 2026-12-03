@@ -45,7 +45,7 @@ Common MOD traits:
 - Sustained 4-voice chords in the middle register: one voice must go - keep melody and bass
   first, then the most characteristic voice.
 
-## MIDI (midi2psg.py, in the vgmcomp2 `midi2psg` folder)
+## MIDI (midi2psg.py, in vgmcomp2 `tools/` - older installs: the `midi2psg` folder)
 
 Recent versions of midi2psg (check for `-partpoly` in its usage text): parts are split by
 (track, MIDI channel); channel 10 is drums (GM note -> noise rate, retrigger flags); notes
@@ -95,7 +95,7 @@ speed, sampled into 60hz rows (so loops don't repeat row-exact - findloop allows
 
 ## NES NSF (nsf2vgm.py + vgm_nes2psg)
 
-The toolchain has no NSF importer; `scripts/nsf2vgm.py` emulates the 6502 (bankswitching,
+`nsf2vgm.py` (vgmcomp2 `tools/`, or this skill's `scripts/` for older installs) emulates the 6502 (bankswitching,
 NTSC/PAL, DMC sample blocks) and writes an NES VGM: `python nsf2vgm.py -track 1 -len 240
 song.nsf out.vgm`, then `vgm_nes2psg out.vgm`. Find the loop as for SID. Expansion audio
 (VRC6, FDS, ...) is reported and ignored.
@@ -106,12 +106,13 @@ mod2psg renders a speech sample as one fixed pitch with an envelope - a monotone
 1. Mute them in mod2psg (`-volins <n> 0`).
 2. `extractvoice.py song.mod voice <ins,list>` - a WAV per (instrument, period) used, at the
    rate the MOD plays it (pitch and speed come out right).
-3. Voices: `voice2psg_proto.py -channels 2 -mode lpc -noise v05_226.wav` (LPC formant
+3. Voices: `voice2psg.py -channels 2 -mode lpc -noise v05_226.wav` (LPC formant
    tracking: channels follow F1/F2, snapped to the speaker's harmonics; consonants as noise).
-   The original `voice2psg.exe` picks the loudest FFT bins - both channels often land on the
-   same peak and swap order every frame; the prototype is clearly more intelligible.
+   The old C `voice2psg.exe` picks the loudest FFT bins - both channels often land on the
+   same peak and swap order every frame; the Python version (formerly `voice2psg_proto.py`)
+   is clearly more intelligible.
 4. Drum loops / breakbeats (a long sample retriggered every bar, envelope full of dips,
-   aperiodic): `drums2noise_proto.py v04_190.wav` - per frame kick/snare/hat classification
+   aperiodic): `drums2noise.py v04_190.wav` - per frame kick/snare/hat classification
    to noise rates 64/32/16 with retrigger flags.
 5. `splicevoice.py song.mod voice <rows> <ins,list> <peak> <prefix>` places each phrase at its
    trigger rows, honours MOD volume commands and note cutoffs (stutters work), louder voice

@@ -13,17 +13,22 @@ musically, apply tools, verify with numbers, then let the user listen and iterat
 
 ## 1. Setup - find the toolchain (paths differ on every machine)
 
-Locate the vgmcomp2 folder before anything else; never assume a path. Look for a directory
-containing `Release/mod2psg.exe`, `Release/prepare4SN.exe`, `Release/testPlayer.exe` (or the
-`dist/VGMComp2.zip` that holds them). Ask the user if it isn't found. Also read
-`dist/VGMComp2.pdf` / `.docx` there if you need tool details beyond `references/tools.md`.
+Locate the vgmcomp2 folder before anything else; never assume a path. Current versions
+have the tools as Python scripts in `tools/` (`tools/mod2psg.py`, `tools/prepare4SN.py`,
+`tools/testPlayer.py`...). Older installs have Windows exes in `Release/` (or the
+`dist/VGMComp2.zip` that holds them) - same names and command lines. Ask the user if neither
+is found. Also read `dist/VGMComp2.pdf` / `.docx` there if you need tool details beyond
+`references/tools.md`.
 
-- The tools are Windows console programs. On Windows run them directly. From WSL run them
-  through `cmd.exe /c "cd /d <windows path> && <script>.cmd"` (use `wslpath -w` for paths) -
-  they work fine. On Linux/macOS use wine.
-- Python 3 is needed for the helper scripts here (and for `midi2psg.py`); numpy for voice
-  and sample analysis; `mido` for MIDI. Use the Python that will run the build (on WSL the
-  Windows Python is usually simplest; a system-managed Linux Python may need a venv).
+- Python tools: run `python <vgmcomp2>/tools/<tool>.py ...` on any OS. Extras:
+  `pip install -r tools/requirements.txt` (numpy, mido; sounddevice optional). mod2psg needs
+  libxmp - bundled on Windows, `apt install libxmp4` / `brew install libxmp` elsewhere.
+- Legacy exes: on Windows run them directly. From WSL run them (and any .cmd build script)
+  through `cmd.exe /c "cd /d <windows path> && <script>.cmd"` (use `wslpath -w` for paths).
+  On Linux/macOS use wine.
+- Python 3 is also needed for the helper scripts here; numpy for voice and sample analysis.
+  Use the Python that will run the build (on WSL the Windows Python is usually simplest; a
+  system-managed Linux Python may need a venv).
 - The scripts in this skill's `scripts/` folder are self-contained. Refer to them by the
   skill's actual path, or copy the ones a song needs next to its build script.
 
@@ -49,8 +54,9 @@ containing `Release/mod2psg.exe`, `Release/prepare4SN.exe`, `Release/testPlayer.
    `scripts/notes.py` (melody matches the source). Report numbers, not impressions.
 8. **Hand over**: tell the user what was kept/cut and why, anything uncertain, and give a
    copy-paste testPlayer command with their real path, e.g.
-   `<vgmcomp2>\Release\testPlayer.exe -sn song.snpsg` (`-ay` for AY; testPlayer has no SID
-   mode). testPlayer plays tool output only - not .wav files. For a long song, offer a
+   `python <vgmcomp2>\tools\testPlayer.py -sn song.snpsg` (legacy:
+   `<vgmcomp2>\Release\testPlayer.exe`; `-ay` for AY; testPlayer has no SID mode; the
+   Python version can also write `-wav out.wav`). testPlayer plays tool output only - not .wav files. For a long song, offer a
    trimmed copy of the prepared file starting at the section under review.
 9. **Iterate** on the user's listening feedback. You can measure but you cannot hear; their
    ears are the judge. Turn each complaint into a measurement, fix the cause, re-verify.
@@ -86,8 +92,8 @@ Details and reasoning for each are in `references/techniques.md`. The short vers
   instead of changing an instrument everywhere.
 - **Drums**: map to the fixed noise rates (16 high, 32 mid, 64 low). Kicks low, snares mid,
   hats/cymbals high. Cap loud hits (`clipmaxvol`) if boosted drums sound crunchy.
-- **Voices and drum loops** in MODs: render separately (`voice2psg_proto.py`,
-  `drums2noise_proto.py`) and splice at the trigger points (`splicevoice.py`). See
+- **Voices and drum loops** in MODs: render separately (`voice2psg.py`,
+  `drums2noise.py`) and splice at the trigger points (`splicevoice.py`). See
   `references/sources.md`.
 - **Lengthless sources** (SID, NSF): find the loop, keep exactly one pass
   (`truncrows.py`); `trimsilence` long silent tails.
@@ -106,5 +112,7 @@ Analysis: `modinfo.py`, `sampletune.py`, `chanstats.py`, `instlevels.py`, `findl
 Editing (each keeps a `.old` backup): `foldoctave.py`, `newestwins.py`, `scalesection.py`,
 `truncrows.py`.
 Sources: `nsf2vgm.py` (NSF -> VGM for vgm_nes2psg), `extractvoice.py` + `voice2psg_proto.py`
-+ `drums2noise_proto.py` + `splicevoice.py` (MOD voices and drum loops).
++ `drums2noise_proto.py` + `splicevoice.py` (MOD voices and drum loops). In current vgmcomp2
+versions nsf2vgm, voice2psg and drums2noise are in `tools/` - prefer those; the copies here
+are for older installs.
 Each script's header comment explains its usage.
