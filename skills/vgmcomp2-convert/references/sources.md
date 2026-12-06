@@ -77,12 +77,23 @@ string pads that duplicate stabs, reverse cymbals etc. are cut.
   (empty) channels don't get a number, so check the importer's "Writing channel N as" lines
   (don't use -q the first time). Channel levels mislead in both directions - FM basses loud,
   PSG and leads quiet - balance by perceived prominence (techniques).
+  - DAC drums (0x67 data blocks + 0x80-0x8f writes, e.g. Sonic 1's FM6): import with
+    `vgm_md2psg -dacnoise` - each tick's DAC brightness (zero crossings/s of what was really
+    played) picks the noise rate (kick ~450/s and toms/timpani ~650-1200/s -> 64, snare
+    ~3900/s -> 32) and every hit retriggers (pcm seek, sound after a silent tick, or a level
+    jump - VGM optimizers drop seeks when samples follow on in the bank). Without it the DAC
+    is level-only at one rate. Versions before 2026-12 read the unsigned DAC data as signed,
+    so every DAC hit's volume curve came out inverted (rising instead of decaying).
+  - PSG noise imports without retrigger flags: find hits by sound after silence or a jump
+    in level when shaping/decaying the noise, and set the retrigger flag on them.
   - Drums may be all FM (no DAC: check for 0x67 data blocks / 0x80-0x8f writes). FM drum
     channels show pitch sweeps (a hit starting near C4-E3 falling an octave+ in ~15 rows),
     many big pitch steps and fast decays; fixed-pitch percussive channels are hats/snares.
-    `fixsnnoise` maps by raw counter, which is meaningless for FM tones - instead map each
-    hit by its starting pitch (high start = snare 32, low = kick 64, fixed-pitch = 16), set
-    the retrigger flag on each hit and give it a short decay (FM release tails would hiss).
+    `fixsnnoise` maps by raw counter, which is meaningless for FM tones - use
+    `fmdrums2noise`: it maps each hit by its starting pitch (high start = snare 32, low =
+    kick 64, `-fixed 16` for fixed-pitch channels), sets the retrigger flag on each hit and
+    gives it a short decay (FM release tails would hiss). One FM channel can be a tone part in
+    one section and the drums in another - mute its noise outside the drum section.
   - FM noise effects: a channel playing far below audible pitch (the importer clips it to
     0xfff, and warns "clipping bass") is a rumble/whoosh, not a note. Don't mute 0xfff rows
     blindly - a whole intro can vanish. Make them white noise at a custom shift (e.g. 0x1ff,
@@ -91,13 +102,29 @@ string pads that duplicate stabs, reverse cymbals etc. are cut.
     fixed rate (16/32/64) unless the tracking matters: otherwise prepare4SN steals tone 3 for
     the noise frequency and juggles the other tones between channels on every noise row.
   - FM key-off/on retriggers leave 1-2 row dips to silence (real in the data - the importer
-    emulates release - but heard as hiccups on the SN) - bridge them (techniques, flicker).
+    emulates release - but heard as hiccups on the SN) - `despeckle -bridge 2` (techniques,
+    flicker). Some drivers cut every note to silence for one frame before its release
+    (Sunsoft: carrier TL written near-silent for a frame, then a TL fade) - same fix.
+  - Large VGMs: vgm_md2psg used to read at most 1MB of (decompressed) VGM and silently cut a
+    long song short (a 2:28 ending imported as 98s). Fixed in the Python tools 2026-12; on
+    older versions compare the imported length with the pack's listed time.
+  - Sunsoft driver layout (Batman): no DAC; one FM channel plays the drums (low kick ~D1/E1,
+    E4 "pew" sweeps); the PSG noise adds swept snares (tone-3 tracking at very high rates,
+    imports as custom shifts 6-0x1f -> fixsnnoise); bass often doubled at the octave on two
+    FM channels; chords spread over three FM channels with the PSG doubling them an octave
+    up with vibrato.
   - Echo/delay pairs (same line 7-20 rows later), unison doubles and octave doubles are
     common: find them by lagged note matching before choosing parts. The PSG part is often a
     distinct arpeggio or counter line written for the SN - a good third part.
 - NES: squares, triangle, noise, DMC. The DMC is often a sampled bass (Sunsoft) - keep it;
   its level jitters (smooth if it flickers). Triangle may be fills or bass.
 - Parts written natively for an SN (Genesis/SMS PSG) need little more than levels.
+- Bass below the SN floor via `bass2noise` (periodic noise tracking tone 3): true pitch and a
+  thick buzzy bass, but it shares the noise channel with the drums (bass drops out on every
+  hit - only worth it when drums are sparse), tone 3 must hold the pitch silently, only the
+  notes below A2 move (a line crossing A2 switches timbre each time), and it assumes the TI's
+  15-bit noise register (a 16-bit SN is about a semitone off). It fixed a sour spot where an
+  octave-raised bass turned a major 7th under the melody into a minor 2nd.
 
 ## C64 SID (sid2psg)
 

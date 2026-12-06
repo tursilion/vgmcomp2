@@ -45,6 +45,12 @@ class MdImporter(VgmImporter):
         self.dacAvgCnt = 0
         self.dacOld = 0
         self.dacVol = 1.0
+        self.dacNoise = None    # (low, high) crossings/sec thresholds when -dacnoise is set
+        self.dacZC = 0          # zero crossings of the DAC output this tick
+        self.dacSamp = 0        # output samples covered by DAC writes this tick
+        self.dacSign = 0
+        self.dacHit = False     # a new sample started (pcm seek) this tick
+        self.dacPrevLevel = 0   # DAC level of the previous tick (hit detection)
         self.fmVol = 1.3
         self.snVol = 0.57
         self.lastCmd = 0
@@ -57,7 +63,7 @@ class MdImporter(VgmImporter):
 
     def usage(self):
         out("vgm_md2psg [-q] [-d] [-o <n>] [-add <n>] [-ignoreweird] [-dacvol <n>] [-fmvol <n>]\n"
-            "           [-snvol <n>] [-noscalealgo] [-notunenoise] [-noscalefreq] <filename>\n")
+            "           [-snvol <n>] [-noscalealgo] [-notunenoise] [-noscalefreq] [-dacnoise [<lo>,<hi>]] <filename>\n")
         out(" -q - quieter verbose data\n")
         out(" -d - enable parser debug output\n")
         out(" -o <n> - output only channel <n> (1-5)\n")
@@ -69,10 +75,26 @@ class MdImporter(VgmImporter):
         out(" -noscalealgo - do not scale FM volume by algorithm\n")
         out(" -notunenoise - Do not retune SN for noise (normally autodetected)\n")
         out(" -noscalefreq - do not apply frequency scaling to SN if non-NTSC (normally automatic)\n")
+        out(" -dacnoise [<lo>,<hi>] - DAC drums: pick the SN noise rate from how bright each tick of DAC\n"
+            "                sound is (zero crossings per second): below lo = 64 (kick, toms), below hi\n"
+            "                = 32 (snare), else 16. A new sample (pcm seek) retriggers. Default 1500,6000.\n"
+            "                Without it the DAC is level only, at one fixed rate.\n")
         out(" <filename> - VGM file to read.\n")
 
     def pre_arg(self, argv, arg):
         a = argv[arg]
+        if a == '-dacnoise':
+            self.dacNoise = (1500, 6000)
+            if arg + 2 < len(argv) and ',' in argv[arg + 1]:
+                arg += 1
+                try:
+                    lo, hi = argv[arg].split(',')
+                    self.dacNoise = (int(lo), int(hi))
+                except ValueError:
+                    out("Failed to parse dacnoise thresholds\n")
+                    return arg, -1
+            out("DAC noise rates by brightness: <%d=64, <%d=32, else 16\n" % self.dacNoise)
+            return arg, None
         if a == '-dd':
             self.debug2 = True
             out("Warning: in debug2 mode the output files are useless, but sndout.raw should be right (44.1k, 16-bit stereo signed)\n")
@@ -168,6 +190,20 @@ class MdImporter(VgmImporter):
                 cur[13] = 0     # no DAC if no change either
             if cur[13] > 0:
                 cur[12] = 16    # just any noise pitch
+                if self.dacNoise is not None:
+                    # brightness of what the DAC played this tick picks the noise rate
+                    zps = self.dacZC * 44100.0 / self.dacSamp if self.dacSamp else 0
+                    cur[12] = 64 if zps < self.dacNoise[0] else (32 if zps < self.dacNoise[1] else 16)
+                    # a new hit: a pcm seek, sound after a silent tick, or a jump in level.
+                    # (VGM optimizers drop the seek when the next sample follows straight on
+                    # in the data bank, so a seek alone misses hits.)
+                    if self.dacHit or self.dacPrevLevel == 0 or cur[13] > self.dacPrevLevel * 1.5 + 4:
+                        cur[12] |= NOISE_TRIGGER
+                    self.dacHit = False     # kept until a tick with sound uses it
+            if self.dacNoise is not None:
+                self.dacPrevLevel = cur[13]
+            self.dacZC = 0
+            self.dacSamp = 0
         else:
             cur[13] = 0         # not on, so mute the DAC
 
@@ -322,7 +358,16 @@ class MdImporter(VgmImporter):
             # YM2612 DAC - write from data bank, then wait n samples. Fake the dac
             # level, but only if it's actually meaningful. Take the write regardless of enable.
             raw = self.dataBank[self.dataBankPtr]
-            val = raw - 256 if raw > 127 else raw
+            # YM2612 DAC data is unsigned 8 bit, centred on 0x80. (The C version read it as
+            # signed, so quiet samples near 0x80 came out loud and peaks quiet - every DAC
+            # hit's volume curve was inverted.)
+            val = raw - 128
+            if val != 0:
+                sign = 1 if val > 0 else -1
+                if self.dacSign and sign != self.dacSign:
+                    self.dacZC += 1
+                self.dacSign = sign
+            self.dacSamp += op - 0x80
             if val < 0:
                 val = -val
             # if the value doesn't change, then it's not sound
@@ -345,8 +390,9 @@ class MdImporter(VgmImporter):
                 out("\rWarning: fine timing (%d samples) lost.\n" % (op - 0x70 + 1))
             return nOffset + 1
         if op == 0xe0:
-            # pcm seek
+            # pcm seek - normally the start of a new drum sample
             self.dataBankPtr = self.u32(nOffset + 1)
+            self.dacHit = True
             return nOffset + 5
         return None
 

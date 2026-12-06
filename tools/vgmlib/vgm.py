@@ -215,9 +215,6 @@ class VgmImporter:
             out("\rWARNING: output size does not match file\n")
         elif crc32 != (zlib.crc32(p) & 0xffffffff):
             out("\rWARNING: GZIP CRC does not match output data\n")
-        if outlen > 1024 * 1024:
-            out("\rResulting file larger than buffer size (1MB), truncating.\n")
-            outlen = 1024 * 1024
         self.myprintf("\rDecompressed to %d bytes\n" % outlen)
         ret = outlen - buffersize
         self.buffer = bytearray(p[:outlen])
@@ -512,7 +509,7 @@ class VgmImporter:
     def load(self, name):
         try:
             with open(name, 'rb') as fp:
-                self.buffer = bytearray(fp.read(1024 * 1024))
+                self.buffer = bytearray(fp.read())     # (the C version was limited to a 1MB buffer)
         except OSError:
             out("\rfailed to open file '%s'\n" % name)
             raise Fatal(-1)

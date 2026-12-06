@@ -887,6 +887,13 @@ class Compressor:
             # Search backward and see if this string or any subset matches, save the best score
             if not noBwdSearch:
                 bestBwdLen, bestBwdPos, bestBwdScore = self.memorySearchBack(Sx, p, thisLen, self.outputPos)
+                # the search compares one byte past the string (so a match can run into the
+                # next data). At the end of the stream that byte is the end marker, not data -
+                # a match on it would encode one byte too many and fail verify phase 2. (The C
+                # version had the same bug.) Never let a backref run past the stream.
+                if bestBwdLen > cnt:
+                    bestBwdLen = cnt
+                    bestBwdScore = bestBwdLen - 3 if bestBwdLen > 3 else 0
 
             # now try the forward search - save the best hit in terms of bytes saved.
             bestFwdLen = 0

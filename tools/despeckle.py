@@ -12,12 +12,26 @@ def main(argv):
     out("VGMComp2 Despeckle Tool - v20260723 (Python)\n\n")
 
     if len(argv) < 2:
-        out("despeckle <channel input>\n")
+        out("despeckle [-bridge <n>] <channel input>\n")
         out("Mutes any single-tick sound in the passed-in channel.\n")
         out("Single tick mutes with the same data on either side are also filled in.\n")
+        out("-bridge <n> - also fill gaps of up to n (1-4) muted ticks between two sounding\n")
+        out("              ticks, holding the previous note at 70% then 50% volume. FM\n")
+        out("              key-offs and drivers that cut a note for a frame drop to zero\n")
+        out("              between notes - soft on FM, but harsh clicks on a square wave.\n")
         out("Original file is renamed to " + RENAME + "\n")
         return 1
 
+    # -bridge takes a value: pull it out before the generic option skip
+    bridge = [0]
+    av = list(argv)
+    i = 1
+    while i < len(av) and av[i][:1] == '-':
+        if av[i] == '-bridge' and i + 1 < len(av):
+            bridge[0] = max(0, min(4, int(av[i + 1]) if av[i + 1].isdigit() else 0))
+            del av[i + 1]
+        i += 1
+    argv = av
     arg, rc = skip_dash_args(argv, 1)
     if rc is not None:
         return rc
@@ -56,6 +70,26 @@ def main(argv):
 
     out("%d single-tick notes muted (lossy)\n" % cleared)
     out("%d single-tick muted filled (lossy)\n" % filled)
+
+    if bridge[0]:
+        # fill short muted gaps between two sounding ticks with the previous note, dipping
+        bridged = 0
+        idx = 1
+        while idx < row:
+            if muted(dat[idx], vol[idx]) and not muted(dat[idx - 1], vol[idx - 1]):
+                end = idx
+                while end < row and muted(dat[end], vol[end]):
+                    end += 1
+                if end < row and end - idx <= bridge[0]:
+                    for j in range(idx, end):
+                        scale = 0.7 if j == idx else 0.5
+                        dat[j] = dat[idx - 1]
+                        vol[j] = max(1, int(vol[idx - 1] * scale))
+                    bridged += 1
+                idx = end
+            else:
+                idx += 1
+        out("%d short gaps bridged (lossy)\n" % bridged)
 
     return save_single(name, dat, vol, row)
 

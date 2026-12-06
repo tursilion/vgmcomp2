@@ -11,7 +11,7 @@ periodic, 0x40000 map to channel 3). All channel files of a song must have the s
 |---|---|
 | mod2psg [opts] file | -forcenoise/-forcetone (one instrument per flag!), -forcefreq ins rate (decimal), -tuneins ins f, -volins ins f, -vol f (pins auto scale), -speedscale, -d debug. Python version plays via libxmp (MOD/S3M/XM/IT and many more): close to, not identical to, the old exe - an auto scale pinned with the old exe may need rechecking |
 | midi2psg.py [opts] file.mid | -poly n, -partpoly track n, -bendrange n; speed/decay scale positional |
-| vgm_psg2psg / vgm_ay2psg / vgm_md2psg / vgm_nes2psg / vgm_gb2psg / vgm_pokey2psg | -add n to offset channel numbers when combining chips |
+| vgm_psg2psg / vgm_ay2psg / vgm_md2psg / vgm_nes2psg / vgm_gb2psg / vgm_pokey2psg | -add n to offset channel numbers when combining chips; vgm_md2psg -dacnoise [lo,hi] maps DAC drums to noise rates by brightness with a retrigger per hit |
 | sid2psg -len s [-subtune n] file.sid | length mandatory |
 | voice2psg [-channels n] [-mode lpc] [-noise] file.wav | Python version is the improved one (old exe: loudest FFT bins only) |
 | drums2noise file.wav | drum loop sample -> noise channel |
@@ -26,15 +26,16 @@ periodic, 0x40000 map to channel 3). All channel files of a song must have the s
 | smoothvolume [-hermite\|-cubic] ch | 3-row average | gives rests volume - follow with mutetones -SN |
 | mutetones -SN\|-AY\|-SID ch | mutes out-of-range and freq-0 rows | |
 | cliptones -SN ch | clamps range | changes the note - prefer foldoctave.py |
-| despeckle ch | mutes lone rows, fills single-row gaps | gaps only filled if same data both sides |
-| cleardupes a b | mutes b where equal to a | renames BOTH inputs to .dupes.old |
-| underlaytones a b | a fills b's silences (b priority), result in b | |
+| despeckle [-bridge n] ch | mutes lone rows, fills single-row gaps; -bridge fills 1-n row gaps between notes (70%/50% dip) | gaps without -bridge only filled if same data both sides |
+| cleardupes [-tol n] [-minrun n] a b | mutes b where equal to a (within n counts, for n+ rows) | renames BOTH inputs to .dupes.old; -tol 2 -minrun 3 for real use |
+| underlaytones [-minrest n] a b | a fills b's silences (b priority), result in b | -minrest 6: only real rests |
 | arptones / arp3tones | merge 2/3 channels as arpeggio | result in the first file |
 | mergenoise a b | louder wins, result in a | won't overwrite an existing .merge.old |
 | fixsnnoise ch | noise to fixed SN rates | lossy |
 | forcenoisetype -white\|-periodic ch | | per channel, not per instrument |
 | bass2noise / noise2bass | bass <-> periodic SN noise | |
-| trimsilence ch / padsilence | whole song | |
+| trimsilence [-minvol n] ch / padsilence | whole song | -minvol 16 also trims inaudible tails |
+| fmdrums2noise [-split n] [-fixed r] in_ton out_noi | FM drum channel -> noise by hit start pitch | writes a new file; input unchanged |
 | changespeed ch hz | resample whole song | |
 | reducetonecnt / reducevolumecnt | fit 256 note limit / compress better | for vgmcomp2 packing; reducetonecnt now really snaps near-musical notes (-nosnap to disable) |
 
@@ -51,7 +52,9 @@ generated `*.60hz*` files so stale backups never block a run.
   writes a WAV instead of playing (Python version, any OS).
 - `psg2vgm` - back to VGM for listening elsewhere.
 - `vgmcomp2 -sn|-ay|-sid in.psg ... out.sbf` - compression (the final step, often not
-  needed while arranging). `bestPacker` tries song combinations.
+  needed while arranging). `bestPacker` tries song combinations. "VERIFY PHASE 2 - failed on
+  stream N length" (one byte too many) was a compressor bug - a backref at the very end of a
+  stream could match the end marker; fixed 2026-12 (C and older Python versions have it).
 
 ## Build script template (Windows .cmd)
 

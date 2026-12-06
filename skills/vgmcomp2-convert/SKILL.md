@@ -72,11 +72,17 @@ Details and reasoning for each are in `references/techniques.md`. The short vers
   counter 0x3ff = ~109Hz) must move. Move a whole line an octave when much of it is low and
   it has octave jumps; fold only the outliers (`foldoctave.py`) when most of it already fits
   or when shifting would land it on another part's register. cliptones clamps (wrong note).
-- **Unisons: combine doublings, detune coincidences.** Two channels on the same counter
-  interfere. Real doubling (held notes in unison) -> `cleardupes`. Passing coincidences
-  (arpeggio steps, stabs, a bass that meets a chord tone) -> detune a few cents with
-  `scalepitch` (`detunetest.py` picks the factor). Never cleardupes against an arpeggio or
-  staccato channel: it punches a hole in every cycle.
+  Count contour breaks: folding turns steps across A2 into 7th+ leaps ("it changes octave
+  here") - with 5+ breaks shift the whole line unless that buries it in the other parts.
+- **Unisons: combine doublings, detune coincidences.** Two channels on the same or nearly
+  the same counter interfere - 1-2 counts apart a held note slowly cancels and swells. Real
+  doubling (the same notes together, at any length - echoes landing on the melody, FM and
+  PSG copies) -> `cleardupes -tol 2 -minrun 3` between every pair of parts. Vibrato across
+  a steady note is a deliberate sound, not a duplicate (`-minrun 3` keeps it). Passing
+  coincidences against an arpeggio channel, or a pitch-shifted bass meeting chord tones ->
+  detune a few cents with `scalepitch` (`detunetest.py`; 0.996-1.004, never a whole channel
+  ~1% - that sounds out of tune). Never cleardupes against an arpeggio or staccato channel:
+  it punches a hole in every cycle.
 - **Alternating melodies**: MODs often split one melody across two channels so notes ring
   into each other. Merge with `newestwins.py` (most recent note wins), *before* cleardupes.
   Fixed-priority `underlaytones` would drop every other note.
@@ -86,6 +92,10 @@ Details and reasoning for each are in `references/techniques.md`. The short vers
   as very quiet and jittery. Measure per instrument (`instlevels.py`), boost with `-volins`,
   pin `-vol <original auto scale>` (or mod2psg rescales everything back down), then
   `smoothvolume` + `mutetones -SN` (re-mute true rests) + `despeckle`.
+- **No 1-2 row dropouts.** Drops to zero are soft on FM but harsh clicks on the SN square.
+  FM key-offs and drivers that cut notes for a frame -> `despeckle -bridge 2` before the
+  merges, plain `despeckle` after. Fill rests only where they are real
+  (`underlaytones -minrest 6`). Verify zero 1-2 row holes and blips in the prepared file.
 - **Balance by ear, not by numbers** - the biggest single improvement. Melody on top, third
   part ~6dB and bass ~3dB under it in *perceived* level (correct raw levels for register,
   busyness and sustain; only cut backing), then normalize on the melody's average. Backing at
@@ -99,12 +109,17 @@ Details and reasoning for each are in `references/techniques.md`. The short vers
 - **Section fixes**: when one part is buried in one section only, use `scalesection.py`
   instead of changing an instrument everywhere.
 - **Drums**: map to the fixed noise rates (16 high, 32 mid, 64 low). Kicks low, snares mid,
-  hats/cymbals high. Cap loud hits (`clipmaxvol`) if boosted drums sound crunchy.
+  hats/cymbals high. FM drum channels -> `fmdrums2noise` (by each hit's start pitch); Genesis
+  DAC drums -> `vgm_md2psg -dacnoise` (by each hit's brightness). Cap loud
+  hits (`clipmaxvol`) if boosted drums sound crunchy. Noise held loud is harsh on the SN:
+  keep drums well under the tones and make every hit decay (judge in SN attenuation steps).
 - **Voices and drum loops** in MODs: render separately (`voice2psg.py`,
   `drums2noise.py`) and splice at the trigger points (`splicevoice.py`). See
   `references/sources.md`.
 - **Lengthless sources** (SID, NSF): find the loop, keep exactly one pass
-  (`truncrows.py`); `trimsilence` long silent tails.
+  (`truncrows.py`).
+- **Trim every song**: `trimsilence -minvol 16` - rips often start/end with dead air or an
+  inaudible fade tail.
 
 ## 4. Reference files
 

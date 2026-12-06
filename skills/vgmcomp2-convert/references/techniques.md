@@ -40,20 +40,41 @@ SN can't go below ~109Hz. Choices for a low line:
   a riff's C4 gave thousands of unisons and stopped sounding like a bass - keep it low and
   fold).
 - `cliptones` clamps to the limit = wrong pitch. Avoid.
+- Count **contour breaks** before choosing: folding only the notes below A2 (counter 0x3ff)
+  turns every step that crosses A2 into a leap of a 7th or more (A2 -> G2 becomes A2 -> G3),
+  heard as "the bass changes octave here". A whole-line shift has none. Rule that worked on a
+  Genesis soundtrack: shift the whole line when folding gives 5+ breaks and the shift does not
+  pile the line onto the other parts (unison rows with them at most ~3x the fold's + 300);
+  otherwise fold and accept the few breaks. Never let "fewer unisons" alone overrule a
+  shift - that is exactly what produced an audible octave jump. (Unisons from a shift are
+  handled by cleardupes; a line buried under thousands of them is the real reason to fold.)
 Do octave folds BEFORE unison removal, so folded notes are checked too.
 
 ## Unisons: combine or detune
 
-Two channels on the same counter can interfere audibly. Decide per case:
-- Real doubling (both play the same held notes - stereo doubles, a part doubling the
-  melody for whole beats): `cleardupes a b` mutes b where equal and copies the louder volume
-  to a. Nothing audible is lost. Order matters: the first file keeps its notes - make that
-  the more important part.
+Two channels on the same - or NEARLY the same - counter interfere audibly: square waves 1-2
+counts apart drift slowly in and out of phase, so a held note swells and vanishes over
+seconds (a 1-count difference at D3 is ~2 cents: a ~5 second cancel cycle). Decide per case:
+- Real doubling (both play the same notes - stereo doubles, an echo channel landing on the
+  melody's note, a part doubling the melody, FM and PSG copies of a line): merge it with
+  `cleardupes -tol 2 -minrun 3 a b` - b is muted where the notes match (within 2 counts:
+  FM and PSG tunings differ by a count or two) for 3+ rows, and a gets the louder volume per
+  row, so b's attacks survive when they are louder. Short identical notes are doublings too -
+  merge them at any length; nothing is lost because the note still plays on a. Order
+  matters: the first file keeps its notes - make that the more important part. Run it between
+  every pair of the final parts (0-1, 0-2, 1-2).
+- Vibrato is not a duplicate: a vibrato note sweeping across a steady note on the same
+  pitch is a deliberate (chorus-like) sound - keep both when the channel can be spared.
+  That is what `-minrun 3` protects (the crossing only matches for 1-2 rows at a time).
+- Never "fix" a held doubling by nudging one channel a count or two - that IS the slow
+  cancel. And never detune a whole channel ~1% (0.988/1.012, 20 cents) to dodge unisons:
+  every note of the part is then audibly out of tune with the melody (heard immediately).
 - Passing coincidences (arpeggio steps, staccato stabs, a bass landing on a chord tone,
   voices meeting on passing notes): cleardupes would punch holes in every arpeggio cycle or
-  stab rhythm. Detune instead - `detunetest.py` finds a factor (typically 0.992-1.008, i.e.
-  7-14 cents) with zero exact and few 1-count unisons; apply with `scalepitch`. Fold it into
-  an octave shift when there is one (0.5 x 1.004 = 0.502).
+  stab rhythm. Detune instead - `detunetest.py` finds a factor (typically 0.996-1.004, at most
+  0.992-1.008, i.e. 7-14 cents) with zero exact and few 1-count unisons; apply with
+  `scalepitch`. Fold it into an octave shift when there is one (0.5 x 1.004 = 0.502) - a
+  pitch-shifted bass meeting chord tones is the case where a small detune sounds good.
 - 1-2 count near misses that come from the samples' own tuning differences also beat in the
   original - leave them.
 Check segment lengths to tell the cases apart: many short (<=4 row) segments = coincidence;
@@ -111,10 +132,20 @@ usually envelope tails crossing the chip's quietest step, or a volume misread.
   before the next key-on. Still, on the SN it is heard as a "hiccup"/"frame drop" (Genesis
   melody and bass lines had dozens): the once-per-frame sampling rounds a few ms of silence
   up to a whole frame, the SN cuts/restarts with no attack or release ramp, and the parts that
-  covered the gap in the original (echo channels) are usually cut. Bridge those at import,
-  per FM channel, by holding the previous note at ~70% volume. PSG-sourced rests are written
-  articulation - leave them, even if 1-3 rows.
-- Re-run despeckle after cleardupes/merges, which can leave single-row scraps.
+  covered the gap in the original (echo channels) are usually cut. Some drivers do it on
+  purpose: the Sunsoft Genesis driver ends every note by writing the carrier TL to near
+  silence for exactly one frame, then fades it with TL writes - note -> one row of 0 ->
+  quiet tail. The importer is right (the register log shows it); a drop to zero is soft on FM
+  but a harsh click on the SN square wave. Bridge them with `despeckle -bridge 2` (holds the
+  previous note at 70%, then 50% for a second row) on every FM-sourced tone channel BEFORE
+  cleardupes (a bridged row can land on another part's note), then a plain `despeckle`
+  after the merges for the scraps they leave. PSG-sourced rests are written articulation -
+  leave them, even if 1-3 rows.
+- Fills into rests: only into real rests. `underlaytones -minrest 6 src part` - a quiet
+  note or release tail is not a rest, and filling short gaps drops fragments of the other
+  part between notes (heard as blips/dropouts).
+- Verify on the prepared file: zero 1-2 row holes and zero lone 1-2 row blips per channel,
+  zero steady (both pitches constant) same-note runs of 3+ rows between channels.
 
 ## Levels and balance
 
@@ -164,14 +195,27 @@ channel; detune instead.
   64/32. Merge all drum sources with `mergenoise` (louder wins); remember to rename the
   `.merge.old` backup between repeated merges into the same file.
 - Drum hits that are a single row or separated by one silent row are authentic.
-- FM drum channels (VGM) and SID noise frames go to noise; `fixsnnoise` maps arbitrary rates.
+- FM drum channels (VGM): `fmdrums2noise [-split n] [-fixed rate] in_ton out_noi` - maps each
+  hit by its starting pitch (above the split = snare 32, below = kick 64, `-fixed 16` for
+  hat channels), retriggers and decays every hit. SID noise frames and PSG noise go through
+  `fixsnnoise` (arbitrary rates -> nearest fixed rate). Limit an FM drum channel that also
+  plays tones in another section by muting the rows outside its drum section.
+- Noise level (tentative - from one soundtrack, needs more listening): SN noise held at a
+  loud level is harsh. Keep drums well under what the source levels suggest, make every hit
+  decay (the Sunsoft PSG snare holds its level ~10 rows; with hits every ~19 rows that was a
+  wall of hiss), and judge in SN terms - map volumes through prepare4SN's table to
+  attenuation steps (2dB each) rather than linear sample level. Mean noise amplitude at about
+  40% of the mean tone amplitude, hit peaks around 150-170 linear, sat right there.
 
 ## Lengthless songs and silence
 
 SID and NSF loop forever and have no length. Render 4 minutes, `findloop.py` the tone files,
 then keep intro + one loop with `truncrows.py` so the song ends exactly at the loop point.
-`trimsilence <one channel>` removes silent rows from start/end of the whole song (it finds
-all channels by prefix) - note the row shift if you reference row numbers later.
+`trimsilence -minvol 16 <one channel>` removes silent rows from start/end of the whole song
+(it finds all channels by prefix) - note the row shift if you reference row numbers later.
+Do this for EVERY song, not only lengthless ones: VGM rips often end in seconds of dead air
+or an inaudible fade tail. `-minvol 16` also trims rows where every channel is below SN
+attenuation 13 (inaudible) - without it a "silent" tail at volume 1-15 survives.
 
 ## Verifying and reporting
 
