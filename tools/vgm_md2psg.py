@@ -12,13 +12,14 @@ necessarily thrown away. The DAC is always treated as noise since otherwise we
 have no way to get a frequency for it - that's channel 7. The SN PSG follows.
 """
 
+import math
 import struct
 import sys
 
 from vgmlib import out, atoi, scan_float
 from vgmlib.vgm import (VgmImporter, Fatal, volumeTable, NOISE_MASK, NOISE_TRIGGER,
                         NOISE_PERIODIC, NOISE_MAPCHAN3, SN_SKIP)
-from vgmlib.ym2612 import YM2612
+from vgmlib.ym2612 import YM2612, S0, S1, S2, S3
 
 # 12 channels for the FM, the optional DAC as noise on 13/14, then the SN PSG
 # taking another 8 channels, from 15/16 through 21/22 (subtract 1 for indexes)
@@ -45,6 +46,7 @@ class MdImporter(VgmImporter):
         self.dacAvgCnt = 0
         self.dacOld = 0
         self.dacVol = 1.0
+        self.carrierMul = False  # -carriermul: pitch from the carrier operator's frequency
         self.dacNoise = None    # (low, high) crossings/sec thresholds when -dacnoise is set
         self.dacZC = 0          # zero crossings of the DAC output this tick
         self.dacSamp = 0        # output samples covered by DAC writes this tick
@@ -63,7 +65,8 @@ class MdImporter(VgmImporter):
 
     def usage(self):
         out("vgm_md2psg [-q] [-d] [-o <n>] [-add <n>] [-ignoreweird] [-dacvol <n>] [-fmvol <n>]\n"
-            "           [-snvol <n>] [-noscalealgo] [-notunenoise] [-noscalefreq] [-dacnoise [<lo>,<hi>]] <filename>\n")
+            "           [-snvol <n>] [-noscalealgo] [-notunenoise] [-noscalefreq] [-dacnoise [<lo>,<hi>]]\n"
+            "           [-carriermul] <filename>\n")
         out(" -q - quieter verbose data\n")
         out(" -d - enable parser debug output\n")
         out(" -o <n> - output only channel <n> (1-5)\n")
@@ -75,6 +78,11 @@ class MdImporter(VgmImporter):
         out(" -noscalealgo - do not scale FM volume by algorithm\n")
         out(" -notunenoise - Do not retune SN for noise (normally autodetected)\n")
         out(" -noscalefreq - do not apply frequency scaling to SN if non-NTSC (normally automatic)\n")
+        out(" -carriermul - include the octave of the carrier operator's multiplier (MUL) in the\n"
+            "                pitch: MUL 2 = +1 octave, 4-7 = +2, 0 (x0.5) = -1 ... Without it a voice with a\n"
+            "                carrier MUL of 2 or 4 imports one or two octaves low. Only the octave part is\n"
+            "                used (x3/x5/x6 would also shift the note name). With several carriers the\n"
+            "                loudest (lowest TL) one decides.\n")
         out(" -dacnoise [<lo>,<hi>] - DAC drums: pick the SN noise rate from how bright each tick of DAC\n"
             "                sound is (zero crossings per second): below lo = 64 (kick, toms), below hi\n"
             "                = 32 (snare), else 16. A new sample (pcm seek) retriggers. Default 1500,6000.\n"
@@ -83,6 +91,10 @@ class MdImporter(VgmImporter):
 
     def pre_arg(self, argv, arg):
         a = argv[arg]
+        if a == '-carriermul':
+            self.carrierMul = True
+            out("FM pitch includes the carrier operator multiplier\n")
+            return arg, None
         if a == '-dacnoise':
             self.dacNoise = (1500, 6000)
             if arg + 2 < len(argv) and ',' in argv[arg + 1]:
@@ -149,6 +161,20 @@ class MdImporter(VgmImporter):
             self.warn_once_plain('volclip', "Warning: Maximum volume clipped.\n")
             ret = 0x3fff
         return ret >> 6     # reclaim the top two bits
+
+    # carrier operators per algorithm, as (S0, S1, S2, S3) positions
+    CARRIERS = {0: (3,), 1: (3,), 2: (3,), 3: (3,), 4: (1, 3), 5: (1, 2, 3), 6: (1, 2, 3), 7: (0, 1, 2, 3)}
+
+    def carrier_mul(self, idx):
+        """frequency multiplier of the channel's loudest carrier (MUL register: 0 = x0.5, n = xn)"""
+        c = self.ym.CHANNEL[idx]
+        slots = [c.SLOT[k] for k in (S0, S1, S2, S3)]
+        car = min((slots[i] for i in self.CARRIERS[c.ALGO & 7]), key=lambda s: (s.TLL, s.MUL))
+        # Gens stores MUL doubled (1 = x0.5, 2 = x1, 4 = x2 ...). Only the octave part is used:
+        # a x3/x5/x6 carrier sits a fifth or third off the base note, and whether that interval
+        # or the base note is heard depends on the rest of the patch.
+        m = car.MUL / 2.0
+        return 2.0 ** int(math.floor(math.log2(m)))
 
     def runEmulation(self):
         """run one 60hz tick of emulation"""
@@ -220,6 +246,8 @@ class MdImporter(VgmImporter):
                 cur[idx * 2 + 1] = 0    # mute, but leave frequency the same
             else:
                 tmpTone = int(tmpTone * self.freqClockScale + 0.5)
+                if self.carrierMul:
+                    tmpTone = int(tmpTone * self.carrier_mul(idx) + 0.5)
                 cur[idx * 2] = int(111860.8 / (tmpTone / 39.389650) + 0.5)
                 cur[idx * 2 + 1] = self.getVolume(idx)
                 # The YM can do down to about 0.02Hz, we can manage up to 4096 in this toolchain.

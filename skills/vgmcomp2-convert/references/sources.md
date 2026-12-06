@@ -125,6 +125,12 @@ string pads that duplicate stabs, reverse cymbals etc. are cut.
   notes below A2 move (a line crossing A2 switches timbre each time), and it assumes the TI's
   15-bit noise register (a 16-bit SN is about a semitone off). It fixed a sour spot where an
   octave-raised bass turned a major 7th under the melody into a minor 2nd.
+  Periodic noise is a narrow pulse (high for one step in 15): at the same volume it is about
+  12dB quieter than a square, and its strong overtones give it a buzzy, tinny edge. Use
+  `bass2noise -volscale 2.5-3` so the bass doesn't vanish, and avoid it for a bass that sounds
+  through the whole song - on Sonic's Special Stage the constant buzz read as "exceptionally
+  high tinny notes", and on Star Light (a pure, ringing tune) it was too buzzy too; a shifted
+  tone bass fit better. Pack with `vgmcomp2 -forcechan 2` (tone 3 carries the pitch, silently).
 
 ## C64 SID (sid2psg)
 

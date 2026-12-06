@@ -141,6 +141,10 @@ usually envelope tails crossing the chip's quietest step, or a volume misread.
   cleardupes (a bridged row can land on another part's note), then a plain `despeckle`
   after the merges for the scraps they leave. PSG-sourced rests are written articulation -
   leave them, even if 1-3 rows.
+- Staccato that sounds long in the original: many drivers release instantly (RR=15 - Sonic's
+  bass and PSG stabs are 5-6 rows on, 7-30 off, and the emulation is right). The original
+  sounds sustained because pads on other channels ring under the gaps - fill those pads into
+  the staccato part's real rests (`underlaytones -minrest 6`) rather than lengthening notes.
 - Fills into rests: only into real rests. `underlaytones -minrest 6 src part` - a quiet
   note or release tail is not a rest, and filling short gaps drops fragments of the other
   part between notes (heard as blips/dropouts).

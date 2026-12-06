@@ -8,7 +8,7 @@ channel is always written, to allow you to use other tools to decide how to
 merge it, if necessary."""
 
 import sys
-from vgmlib import (out, TONEMASK, NOISE_TRIGGER, NOISE_PERIODIC, cint, parse_song_name,
+from vgmlib import (out, atof, TONEMASK, NOISE_TRIGGER, NOISE_PERIODIC, cint, parse_song_name,
                     load_song, rename_song, write_channel, song_rows, SongChannel)
 
 RENAME = ".bass2noise.old"
@@ -18,18 +18,22 @@ def main(argv):
     out("VGMComp2 Bass to SN Noise conversion Tool - v20260723 (Python)\n\n")
 
     if len(argv) < 2:
-        out("bass2noise [-q] [-nomute] <song>\n")
+        out("bass2noise [-q] [-nomute] [-volscale <f>] <song>\n")
         out("Converts tones lower in frequency than supported on the SN chip\n")
         out("into periodic noise. A /new/ noise channel is written to support this.\n")
         out("-q - quiet verbose output\n")
         out("-nomute - in case of multiple basslines, the loudest one will be moved.\n")
         out("          Quieter ones are /muted/ unless you pass this line.\n")
+        out("-volscale <f> - scale the moved bass volume (default 1.0, max 255). Periodic noise is a\n")
+        out("          narrow pulse (one bit in 15): at the same volume it is about 12dB quieter than\n")
+        out("          a square wave, so a bass moved as-is drops out of the mix - 2.0-4.0 restores it.\n")
         out("song - pass in the entire name of ONE channel, the entire song will be found and updated.\n")
         out("Original files are renamed to " + RENAME + "\n")
         return 1
 
     verbose = True
     nomute = False      # when true, don't mute un-movable basslines
+    volscale = 1.0      # periodic noise is much quieter than a square at the same volume
     arg = 1
     while arg < len(argv) and argv[arg][:1] == '-':
         if argv[arg] == '-q':
@@ -37,6 +41,10 @@ def main(argv):
         elif argv[arg] == '-nomute':
             nomute = True
             out("Will not mute or move quieter bass noise if there is a conflict.\n")
+        elif argv[arg] == '-volscale' and arg + 1 < len(argv):
+            arg += 1
+            volscale = atof(argv[arg])
+            out("Scaling moved bass volume by %f\n" % volscale)
         else:
             out("Unrecognized option '%s'\n" % argv[arg])
             return -1
@@ -91,7 +99,7 @@ def main(argv):
             # the frequency by 15 before writing it. Since the input is limited
             # to 0xfff, this can NEVER exceed 0x3ff.
             nd[idx] = cint(loudest.dat[idx] / 15.0 + 0.5) | NOISE_PERIODIC
-            nv[idx] = loudest.vol[idx]
+            nv[idx] = min(255, int(loudest.vol[idx] * volscale + 0.5)) if volscale != 1.0 else loudest.vol[idx]
             # check if it's a new trigger
             if idx == 0 or (nd[idx] & TONEMASK) != (nd[idx - 1] & TONEMASK):
                 nd[idx] |= NOISE_TRIGGER

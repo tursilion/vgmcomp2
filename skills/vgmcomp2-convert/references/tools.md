@@ -33,7 +33,7 @@ periodic, 0x40000 map to channel 3). All channel files of a song must have the s
 | mergenoise a b | louder wins, result in a | won't overwrite an existing .merge.old |
 | fixsnnoise ch | noise to fixed SN rates | lossy |
 | forcenoisetype -white\|-periodic ch | | per channel, not per instrument |
-| bass2noise / noise2bass | bass <-> periodic SN noise | |
+| bass2noise [-volscale f] / noise2bass | bass <-> periodic SN noise | -volscale 2.5-3: periodic noise is ~12dB quieter than a square; pack with `vgmcomp2 -forcechan 2` |
 | trimsilence [-minvol n] ch / padsilence | whole song | -minvol 16 also trims inaudible tails |
 | fmdrums2noise [-split n] [-fixed r] in_ton out_noi | FM drum channel -> noise by hit start pitch | writes a new file; input unchanged |
 | changespeed ch hz | resample whole song | |
@@ -55,6 +55,9 @@ generated `*.60hz*` files so stale backups never block a run.
   needed while arranging). `bestPacker` tries song combinations. "VERIFY PHASE 2 - failed on
   stream N length" (one byte too many) was a compressor bug - a backref at the very end of a
   stream could match the end marker; fixed 2026-12 (C and older Python versions have it).
+  With the bass on noise (`bass2noise`, or any noise tracking tone 3), tone 3 only carries the
+  noise pitch and has no volume of its own - vgmcomp2 drops it as a muted channel and the
+  noise loses its pitch in the .sbf. Pass `-forcechan 2` (0-based: the third tone) so it stays.
 
 ## Build script template (Windows .cmd)
 
