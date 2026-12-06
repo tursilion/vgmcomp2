@@ -105,6 +105,13 @@ string pads that duplicate stabs, reverse cymbals etc. are cut.
     emulates release - but heard as hiccups on the SN) - `despeckle -bridge 2` (techniques,
     flicker). Some drivers cut every note to silence for one frame before its release
     (Sunsoft: carrier TL written near-silent for a frame, then a TL fade) - same fix.
+  - FM pitch and the carrier multiplier: a voice is heard at its base frequency times the
+    carrier operator's MUL, which the importer ignores by default - Sonic's chord voices (MUL
+    x4) imported two octaves low ("way too low"). `vgm_md2psg -carriermul` applies the octave
+    part of the loudest carrier's MUL. Use it per channel (import twice, pick per part) and
+    check by section: a patch change on the same channel can make it wrong - Green Hill's FM4
+    pad was right with it, but its later rising line (a new x4 patch) came out at G6-C7 where
+    the base pitch G4-C5 is what sounds right. Non-octave MULs (x3/x5/x6) are not applied.
   - Large VGMs: vgm_md2psg used to read at most 1MB of (decompressed) VGM and silently cut a
     long song short (a 2:28 ending imported as 98s). Fixed in the Python tools 2026-12; on
     older versions compare the imported length with the pack's listed time.
