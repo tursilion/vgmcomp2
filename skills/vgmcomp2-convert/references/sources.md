@@ -112,6 +112,11 @@ string pads that duplicate stabs, reverse cymbals etc. are cut.
     check by section: a patch change on the same channel can make it wrong - Green Hill's FM4
     pad was right with it, but its later rising line (a new x4 patch) came out at G6-C7 where
     the base pitch G4-C5 is what sounds right. Non-octave MULs (x3/x5/x6) are not applied.
+  - Re-struck notes: a driver that keys the same note off and on within a frame restarts the
+    FM attack (heard as a tap - Thunder Force IV's "Tan Tan Ta Ta Ta Tan"), but the attack is
+    instant so the per-frame volume barely moves and repeats blur into one long note.
+    `vgm_md2psg -retrig` dips the re-struck row to 25% (off->on key transitions only - some
+    drivers rewrite key-on every frame). Non-zero, so despeckle -bridge leaves it alone.
   - Large VGMs: vgm_md2psg used to read at most 1MB of (decompressed) VGM and silently cut a
     long song short (a 2:28 ending imported as 98s). Fixed in the Python tools 2026-12; on
     older versions compare the imported length with the pack's listed time.

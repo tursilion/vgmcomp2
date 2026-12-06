@@ -11,7 +11,7 @@ periodic, 0x40000 map to channel 3). All channel files of a song must have the s
 |---|---|
 | mod2psg [opts] file | -forcenoise/-forcetone (one instrument per flag!), -forcefreq ins rate (decimal), -tuneins ins f, -volins ins f, -vol f (pins auto scale), -speedscale, -d debug. Python version plays via libxmp (MOD/S3M/XM/IT and many more): close to, not identical to, the old exe - an auto scale pinned with the old exe may need rechecking |
 | midi2psg.py [opts] file.mid | -poly n, -partpoly track n, -bendrange n; speed/decay scale positional |
-| vgm_psg2psg / vgm_ay2psg / vgm_md2psg / vgm_nes2psg / vgm_gb2psg / vgm_pokey2psg | -add n to offset channel numbers when combining chips; vgm_md2psg -dacnoise [lo,hi] maps DAC drums to noise rates by brightness with a retrigger per hit; -carriermul adds the carrier MUL octave to FM pitch (check per section) |
+| vgm_psg2psg / vgm_ay2psg / vgm_md2psg / vgm_nes2psg / vgm_gb2psg / vgm_pokey2psg | -add n to offset channel numbers when combining chips; vgm_md2psg -dacnoise [lo,hi] maps DAC drums to noise rates by brightness with a retrigger per hit; -carriermul adds the carrier MUL octave to FM pitch (check per section); -retrig marks same-note re-strikes |
 | sid2psg -len s [-subtune n] file.sid | length mandatory |
 | voice2psg [-channels n] [-mode lpc] [-noise] file.wav | Python version is the improved one (old exe: loudest FFT bins only) |
 | drums2noise file.wav | drum loop sample -> noise channel |

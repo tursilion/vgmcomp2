@@ -47,6 +47,9 @@ class MdImporter(VgmImporter):
         self.dacOld = 0
         self.dacVol = 1.0
         self.carrierMul = False  # -carriermul: pitch from the carrier operator's frequency
+        self.retrig = False     # -retrig: dip the volume on a re-strike (key off->on while sounding)
+        self.keyState = [0] * 6     # last key-on slot bits written per FM channel
+        self.reStrike = [False] * 6 # a key off->on happened this tick
         self.dacNoise = None    # (low, high) crossings/sec thresholds when -dacnoise is set
         self.dacZC = 0          # zero crossings of the DAC output this tick
         self.dacSamp = 0        # output samples covered by DAC writes this tick
@@ -66,7 +69,7 @@ class MdImporter(VgmImporter):
     def usage(self):
         out("vgm_md2psg [-q] [-d] [-o <n>] [-add <n>] [-ignoreweird] [-dacvol <n>] [-fmvol <n>]\n"
             "           [-snvol <n>] [-noscalealgo] [-notunenoise] [-noscalefreq] [-dacnoise [<lo>,<hi>]]\n"
-            "           [-carriermul] <filename>\n")
+            "           [-carriermul] [-retrig] <filename>\n")
         out(" -q - quieter verbose data\n")
         out(" -d - enable parser debug output\n")
         out(" -o <n> - output only channel <n> (1-5)\n")
@@ -83,6 +86,11 @@ class MdImporter(VgmImporter):
             "                carrier MUL of 2 or 4 imports one or two octaves low. Only the octave part is\n"
             "                used (x3/x5/x6 would also shift the note name). With several carriers the\n"
             "                loudest (lowest TL) one decides.\n")
+        out(" -retrig - mark FM re-strikes: when a sounding channel is keyed off and on again (the\n"
+            "                same note repeated), that row's volume dips to 25%. The FM attack is instant,\n"
+            "                so a once-per-frame volume sample doesn't see the re-strike and repeated\n"
+            "                notes blur into one. Only off->on transitions count (some drivers rewrite\n"
+            "                key-on every frame).\n")
         out(" -dacnoise [<lo>,<hi>] - DAC drums: pick the SN noise rate from how bright each tick of DAC\n"
             "                sound is (zero crossings per second): below lo = 64 (kick, toms), below hi\n"
             "                = 32 (snare), else 16. A new sample (pcm seek) retriggers. Default 1500,6000.\n"
@@ -91,6 +99,10 @@ class MdImporter(VgmImporter):
 
     def pre_arg(self, argv, arg):
         a = argv[arg]
+        if a == '-retrig':
+            self.retrig = True
+            out("Marking FM re-strikes\n")
+            return arg, None
         if a == '-carriermul':
             self.carrierMul = True
             out("FM pitch includes the carrier operator multiplier\n")
@@ -249,7 +261,10 @@ class MdImporter(VgmImporter):
                 if self.carrierMul:
                     tmpTone = int(tmpTone * self.carrier_mul(idx) + 0.5)
                 cur[idx * 2] = int(111860.8 / (tmpTone / 39.389650) + 0.5)
-                cur[idx * 2 + 1] = self.getVolume(idx)
+                vol = self.getVolume(idx)
+                if self.retrig and self.reStrike[idx] and cur[idx * 2 + 1] > 0:
+                    vol = vol // 4      # a re-strike of a sounding note: make it audible
+                cur[idx * 2 + 1] = vol
                 # The YM can do down to about 0.02Hz, we can manage up to 4096 in this toolchain.
                 if cur[idx * 2] > 0xfff:
                     self.warn_once_plain('bass', "\nWarning: clipping bass outside of range.\n")
@@ -258,6 +273,7 @@ class MdImporter(VgmImporter):
                 if cur[idx * 2 + 1] > 0xff:
                     self.warn_once_plain('vol', "\nWarning: clipping excessive volume.\n")
                     cur[idx * 2 + 1] = 0xff
+        self.reStrike = [False] * 6
 
     def emit_row(self, nWork):
         for idx in range(self.MAXCHANNELS):
@@ -360,6 +376,13 @@ class MdImporter(VgmImporter):
             return nOffset + 2
         if op == 0x52:
             # YM2612 port 0 (first 3 channels and globals)
+            if b[nOffset + 1] == 0x28 and self.retrig:
+                v = b[nOffset + 2]
+                ch = (v & 3) + (3 if v & 4 else 0)
+                if (v & 3) != 3 and ch < 6:
+                    if (v & 0xF0) and not self.keyState[ch]:
+                        self.reStrike[ch] = True
+                    self.keyState[ch] = v & 0xF0
             self.ym.write(0, b[nOffset + 1])
             self.ym.write(1, b[nOffset + 2])
             return nOffset + 3
