@@ -74,6 +74,11 @@ Details and reasoning for each are in `references/techniques.md`. The short vers
   or when shifting would land it on another part's register. cliptones clamps (wrong note).
   Count contour breaks: folding turns steps across A2 into 7th+ leaps ("it changes octave
   here") - with 5+ breaks shift the whole line unless that buries it in the other parts.
+  Basses: if only a few short notes are too low, clip them to the floor (the ear forgives a
+  low bass note's pitch); otherwise shift one octave - two only when one is not even close
+  (40%+ still low, e.g. a GM bass on a G1 pedal). The top end matters too: above ~C7 one SN
+  counter step is 15+ cents (out of tune) and a line centred above A5 sounds shrill - move it
+  (and any fill standing in for it - a bell two octaves over the melody) down.
 - **Unisons: combine doublings, detune coincidences.** Two channels on the same or nearly
   the same counter interfere - 1-2 counts apart a held note slowly cancels and swells. Real
   doubling (the same notes together, at any length - echoes landing on the melody, FM and

@@ -50,13 +50,28 @@ Common MOD traits:
 Recent versions of midi2psg (check for `-partpoly` in its usage text): parts are split by
 (track, MIDI channel); channel 10 is drums (GM note -> noise rate, retrigger flags); notes
 get envelopes by GM family (plucked decays, sustained holds); CC7/CC11/pitch bend applied;
-each note keeps its output slot; one global tempo map. Older versions treated tracks as
+each note keeps its output slot; one global tempo map; program, CC7, CC11 and pitch bend
+are per MIDI channel, taken from whichever track sends them (XG/GS files often set every
+channel's program from a setup track - versions before 2026-12 read them per track, so those
+parts came out as decaying pianos at default volume). Older versions treated tracks as
 channels, mis-detected drums, ignored tempo changes on other tracks and gave every note
 the same piano-like decay - if the user has an old one, say so.
 
 - `-poly <n>` (default 3) slots per part; `-partpoly <track> <n>` per track. Use 1 for
   melodic lines whose notes overlap (legato) - otherwise phrases spill into a second slot
   file that you'd drop, and notes go missing.
+- Chord parts need enough slots: the summary says "N notes stole a slot" when a part holds
+  more notes than -poly - give that track `-partpoly <track> <its max polyphony>` or the
+  melody on top of the chords loses notes.
+- `-partdecay <track> <scale>`: plucked/struck GM families decay (piano 1.2s time constant) -
+  a piano or harp MELODY's long notes fade to nothing ("parts of the melody are missing").
+  0.3 for that track keeps them; the global decay_scale would also change the drums.
+- Loops: sequences often play the song twice or three times. Find the repeat with
+  `scripts/findloop.py` on the imported channels (exact for MIDI) and keep one pass
+  (loop start + period rows, `truncrows.py`) - otherwise a 100s song runs 300s.
+- Duplicate files: fan collections often hold the same sequence twice with other
+  instruments (identical notes; on the SN it would sound the same). Compare note sets by beat
+  position before converting both.
 - The summary lists which part/instrument went to which file - read it before arranging.
 
 Reconnaissance with mido: per (track, channel) part - program, note count, range, maximum
@@ -68,6 +83,25 @@ piano + FX taking over the melody), bass/bass figure, and the most characteristi
 harmony part. Chord parts -> `arp3tones` into one channel (3-note arpeggio), mixed low, or
 used to fill rests under another part with `underlaytones`. Sub-bass doublings, sustained
 string pads that duplicate stabs, reverse cymbals etc. are cut.
+
+- A note keeps its slot for its life, so in a chord part (strings, organ, piano, a melody
+  doubled in thirds) the top note wanders between the slot files. Take one voice across them
+  with `pickvoice.py` (top note = the melody line, `-low` = the bass under the chords) rather
+  than one slot file. It also works across PARTS: a melody that passes between two
+  instruments, always the higher one, is the top note of both.
+- Orchestral sequences often hand the melody between instruments by section (piano ->
+  oboe -> organ): chain them into the melody channel with `underlaytones -minrest 6` in
+  priority order, each filling only the others' real rests.
+  Do the same for the backing channels, not just the melody: the part chosen for the middle
+  or bass channel often rests for whole sections (intro, breakdown) while other parts carry
+  the backing - a listener hears "only one voice playing". After a build, list every rest of
+  4s+ per channel and check which unused parts play there.
+- A choir or organ playing chords alone (no separate parts): top, `pickvoice -rank 2` and
+  `-low` give three voices from the one part.
+- GM basses sit at E1-G1, two octaves under the SN floor. Shift the line as many whole
+  octaves as it needs (one shift + folding the rest breaks its contour everywhere). Raised two
+  octaves it often lands on the chord or riff parts; with no drums in the song, `bass2noise`
+  keeps it deep instead (periodic noise is ~12dB quieter - `-volscale` about 2.8).
 
 ## VGM / VGZ
 

@@ -26,12 +26,17 @@ best.sort(reverse=True)
 top = best[0][0]
 # prefer the shortest period that scores nearly as well as the best (multiples score too)
 cands = sorted(P for sc, P in best[:50] if sc >= top - 0.02)
-P = cands[0]
+# a period's neighbours score almost as well (held notes match one row off too), so take the
+# shortest cluster of candidates and the best-scoring period inside it
+score = dict((p, s) for s, p in best)
+P = max((p for p in score if abs(p - cands[0]) <= 8), key=lambda p: score[p])
 print('candidate periods (rows, score):', [(p, round(s, 3)) for s, p in best[:6]])
 print('loop period %d rows (%.2fs), match %.3f' % (P, P / 60, dict((p, s) for s, p in best)[P]))
 for st in range(0, P):
     if st + P + 240 > n: break
-    if all(np.mean(x[st:st + 240] == x[st + P:st + P + 240]) > 0.95 for x in X):
+    # most channels must repeat - one part that never comes back (an intro-only voice, a
+    # varied fill) mustn't hide the loop
+    if np.mean([np.mean(x[st:st + 240] == x[st + P:st + P + 240]) for x in X]) > 0.95:
         print('loop starts at row %d -> one full pass is %d rows (%.2fs)' % (st, st + P, (st + P) / 60))
         break
 else:

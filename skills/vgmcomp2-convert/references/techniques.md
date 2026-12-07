@@ -39,7 +39,12 @@ SN can't go below ~109Hz. Choices for a low line:
   whole-line shift would land the bass on top of another part's register (a bass moved onto
   a riff's C4 gave thousands of unisons and stopped sounding like a bass - keep it low and
   fold).
-- `cliptones` clamps to the limit = wrong pitch. Avoid.
+- `cliptones` clamps to the limit = wrong pitch. Avoid - EXCEPT for a bass with only a few
+  short, infrequent notes below the floor: the ear doesn't hear a low bass note's exact pitch,
+  so clipping those few beats moving the whole line (rule used: up to 15% of its sounding rows).
+  Do not clip a frequent note (a G2 root clipped to A2 on every bar is a wrong harmony).
+- Move a bass two octaves only when one is not even close (40%+ of it still under the floor
+  after one octave - GM basses sit at E1-G1); one octave plus folding the rest mixes registers.
 - Count **contour breaks** before choosing: folding only the notes below A2 (counter 0x3ff)
   turns every step that crosses A2 into a leap of a 7th or more (A2 -> G2 becomes A2 -> G3),
   heard as "the bass changes octave here". A whole-line shift has none. Rule that worked on a
@@ -48,6 +53,12 @@ SN can't go below ~109Hz. Choices for a low line:
   otherwise fold and accept the few breaks. Never let "fewer unisons" alone overrule a
   shift - that is exactly what produced an audible octave jump. (Unisons from a shift are
   handled by cleardupes; a line buried under thousands of them is the real reason to fold.)
+The top end: an SN counter step is ~1731*0.5/counter cents, so above ~C7 (counter < 53) notes
+are 15-30 cents off - a bell part at A#6-A#7 sounded plainly out of tune. A line whose median is
+above ~A5 is also shrill as a square (a MIDI flute/strings melody at C6 was "too high pitched"):
+move it down an octave (and its octave-below doubling with it, or they merge), and fold the few
+notes above C7 down (`foldoctave.py 0xffff -min 53`). A part filling another line's rests
+belongs in that line's register: move it by whole octaves to the octave nearest the line.
 Do octave folds BEFORE unison removal, so folded notes are checked too.
 
 ## Unisons: combine or detune

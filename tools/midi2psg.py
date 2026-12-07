@@ -12,6 +12,9 @@ options:
   -poly <n>       maximum notes per part (default 3)
   -partpoly <track> <n>  maximum notes for one track's parts (repeatable) - 1 makes a part
                   monophonic, with each new note cutting off the previous one
+  -partdecay <track> <scale>  envelope decay rate multiplier for one track's parts (repeatable,
+                  on top of decay_scale) - e.g. 0.3 keeps a piano melody's long notes from fading
+                  away while the accompaniment keeps its natural decay
   -bendrange <n>  pitch bend range in semitones (default 2)
   -q              quiet
 
@@ -21,7 +24,8 @@ Original script was written by Claude.ai; reworked to:
     MIDI channel 10 (not by output position)
   - shape each note with an envelope from its GM instrument family (plucked/struck
     instruments decay, sustained ones hold until note off), plus a short release
-  - apply channel volume (CC7), expression (CC11) and pitch bend
+  - apply channel volume (CC7), expression (CC11) and pitch bend - program, CC7, CC11 and
+    bend are per MIDI channel, taken from whichever track sends them
   - map GM drum notes to SN noise rates (16/32/64) with per-drum decay, and set the
     retrigger flag on each hit
   - keep each note in the same output slot for its whole life, so chords don't make
@@ -136,9 +140,32 @@ def parse_midi(path, speed_scale):
         st, ss, tp = segs[lo]
         return (ss + mido.tick2second(tick - st, mid.ticks_per_beat, tp)) / speed_scale
 
+    # program, volume (CC7), expression (CC11) and pitch bend belong to the MIDI CHANNEL, not
+    # the track: sequencers often send them from a setup track or another part's track, so they
+    # are gathered from every track first
+    chprog, chcc7, chcc11, chbend = {}, {}, {}, {}
+    for track in mid.tracks:
+        for tick, msg in abs_ticks(track):
+            if msg.type == 'program_change':
+                chprog.setdefault(msg.channel, []).append((tick, msg.program))
+            elif msg.type == 'control_change' and msg.control == 7:
+                chcc7.setdefault(msg.channel, []).append((t2s(tick), msg.value))
+            elif msg.type == 'control_change' and msg.control == 11:
+                chcc11.setdefault(msg.channel, []).append((t2s(tick), msg.value))
+            elif msg.type == 'pitchwheel':
+                chbend.setdefault(msg.channel, []).append((t2s(tick), msg.pitch))
+    for d in (chprog, chcc7, chcc11, chbend):
+        for v in d.values():
+            v.sort(key=lambda x: x[0])
+    def prog_at(ch, tick):
+        pr = 0
+        for tk, p in chprog.get(ch, ()):
+            if tk > tick: break
+            pr = p
+        return pr
+
     parts = {}
     for ti, track in enumerate(mid.tracks):
-        prog = {}
         on = {}
         for tick, msg in abs_ticks(track):
             if not hasattr(msg, 'channel'):
@@ -146,22 +173,16 @@ def parse_midi(path, speed_scale):
             ch = msg.channel
             key = (ti, ch)
             t = t2s(tick)
-            if msg.type == 'program_change':
-                prog[ch] = msg.program
+            if msg.type in ('program_change', 'control_change', 'pitchwheel'):
                 continue
             p = parts.setdefault(key, Part(ti, ch))
-            if msg.type == 'control_change' and msg.control == 7:
-                p.cc7.append((t, msg.value))
-            elif msg.type == 'control_change' and msg.control == 11:
-                p.cc11.append((t, msg.value))
-            elif msg.type == 'pitchwheel':
-                p.bend.append((t, msg.pitch))
-            elif msg.type == 'note_on' and msg.velocity > 0:
+            if msg.type == 'note_on' and msg.velocity > 0:
                 if (ch, msg.note) in on:   # retrigger without note off - close the old one
                     s, v, pr = on.pop((ch, msg.note))
                     p.notes.append(Note(s, t, msg.note, v, pr))
-                on[(ch, msg.note)] = (t, msg.velocity, prog.get(ch, 0))
-                p.progs.add(prog.get(ch, 0))
+                pr = prog_at(ch, tick)
+                on[(ch, msg.note)] = (t, msg.velocity, pr)
+                p.progs.add(pr)
             elif msg.type == 'note_off' or (msg.type == 'note_on' and msg.velocity == 0):
                 if (ch, msg.note) in on:
                     s, v, pr = on.pop((ch, msg.note))
@@ -171,6 +192,10 @@ def parse_midi(path, speed_scale):
             parts[(ti, ch)].notes.append(Note(s, end, n, v, pr))
     parts = {k: p for k, p in parts.items() if p.notes}
     for p in parts.values():
+        # the defaults (volume 100, expression 127, no bend) hold until the first event
+        p.cc7 = [(0.0, 100)] + chcc7.get(p.channel, [])
+        p.cc11 = [(0.0, 127)] + chcc11.get(p.channel, [])
+        p.bend = [(0.0, 0)] + chbend.get(p.channel, [])
         p.notes.sort(key=lambda n: n.start)
         for tl in (p.cc7, p.cc11, p.bend):
             tl.sort(key=lambda x: x[0])
@@ -266,12 +291,15 @@ def main():
     args = sys.argv[1:]
     poly, bendrange, quiet = 3, 2.0, False
     partpoly = {}
+    partdecay = {}
     pos = []
     while args:
         a = args.pop(0)
         if a == '-poly': poly = int(args.pop(0))
         elif a == '-partpoly':
             t = int(args.pop(0)); partpoly[t] = int(args.pop(0))
+        elif a == '-partdecay':
+            t = int(args.pop(0)); partdecay[t] = float(args.pop(0))
         elif a == '-bendrange': bendrange = float(args.pop(0))
         elif a == '-q': quiet = True
         else: pos.append(a)
@@ -301,7 +329,8 @@ def main():
             print(f"track {p.track} ch {p.channel + 1:2d} drums     {len(p.notes):5d} notes -> {fn}")
             idx += 1
         else:
-            slots, stolen = render_tone_part(p, frames, partpoly.get(p.track, poly), decay_scale, bendrange)
+            slots, stolen = render_tone_part(p, frames, partpoly.get(p.track, poly),
+                                             decay_scale * partdecay.get(p.track, 1.0), bendrange)
             names = []
             for s in slots:
                 fn = f"{infile}_ton{idx:02d}.60hz"
