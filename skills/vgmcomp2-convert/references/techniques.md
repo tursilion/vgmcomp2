@@ -71,7 +71,10 @@ seconds (a 1-count difference at D3 is ~2 cents: a ~5 second cancel cycle). Deci
   `cleardupes -tol 2 -minrun 3 a b` - b is muted where the notes match (within 2 counts:
   FM and PSG tunings differ by a count or two) for 3+ rows, and a gets the louder volume per
   row, so b's attacks survive when they are louder. Short identical notes are doublings too -
-  merge them at any length; nothing is lost because the note still plays on a. Order
+  merge them at any length; nothing is lost because the note still plays on a. Add `-keep`
+  (current versions): the note stays on whichever channel was already playing it, and moves
+  over entirely when that channel stops - without it a drone held by several parts hops
+  between channels as they come and go (heard, and it compresses worse). Order
   matters: the first file keeps its notes - make that the more important part. Run it between
   every pair of the final parts (0-1, 0-2, 1-2).
 - Vibrato is not a duplicate: a vibrato note sweeping across a steady note on the same
@@ -132,10 +135,15 @@ user - they may want a different choice.
 
 A single row of silence between sounding rows, or on/off alternation, sounds like jitter -
 usually envelope tails crossing the chip's quietest step, or a volume misread.
-- `smoothvolume` (3-row average) on channels whose volume jumps frame to frame (sampled bass,
-  pads, DMC); then `mutetones -SN` (smoothing gives rests volume - re-mute rows with
-  frequency 0, otherwise counter 0 plays as the lowest note); then `despeckle` (mutes lone
-  rows, fills single-row gaps with the same note on both sides).
+- `smoothvolume -notes` on every tone line of a sampled source (mod2psg): it measures each
+  row's volume from the rendered sample, and the level ripples row to row (badly on sampled
+  basses, pads and guitar chords - 44 25 27 42 20 on one held note). The user hears it as
+  noisy, sampled-sounding tones. -notes averages 5 rows within each note only: rests stay
+  silent, attacks and re-strikes are kept, vibrato counts as one note. The plain 3-row mode
+  (older versions) smears across note changes and gives rests volume - it then needs
+  `mutetones -SN` (re-mute rows with frequency 0; it also mutes notes under the SN floor, so
+  only after octave moves). Then `despeckle` (mutes lone rows, fills single-row gaps with the
+  same note on both sides).
 - A single silent row between two separate notes is articulation, not flicker - leave it -
   except for FM sources. There, a 1-2 row dip to silence/near-silence between notes is a
   key-off/on retrigger. vgm_md2psg emulates the YM2612 envelopes including release (volume is

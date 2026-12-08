@@ -15,6 +15,9 @@ options:
   -partdecay <track> <scale>  envelope decay rate multiplier for one track's parts (repeatable,
                   on top of decay_scale) - e.g. 0.3 keeps a piano melody's long notes from fading
                   away while the accompaniment keeps its natural decay
+  -splitvel <track> <velocity>  split a track's parts by velocity (repeatable): notes at or
+                  above it become a separate 'loud' part - a pianist's accented melody inside
+                  the same part as its softer accompaniment
   -bendrange <n>  pitch bend range in semitones (default 2)
   -q              quiet
 
@@ -108,6 +111,7 @@ class Part:
     cc11: list = field(default_factory=lambda: [(0.0, 127)])
     bend: list = field(default_factory=lambda: [(0.0, 0)])
     progs: set = field(default_factory=set)
+    label: str = ''     # 'loud'/'soft' for a part split by velocity
 
 def value_at(timeline, t):
     """timeline is a sorted list of (time, value) - return the value in effect at t"""
@@ -118,7 +122,7 @@ def value_at(timeline, t):
         else: hi = mid - 1
     return timeline[lo][1]
 
-def parse_midi(path, speed_scale):
+def parse_midi(path, speed_scale, splitvel=None):
     mid = mido.MidiFile(path)
     # global tempo map from all tracks: list of (abs tick, tempo)
     tempo_events = sorted((tick, msg.tempo) for tick, msg in
@@ -191,6 +195,19 @@ def parse_midi(path, speed_scale):
         for (ch, n), (s, v, pr) in on.items():
             parts[(ti, ch)].notes.append(Note(s, end, n, v, pr))
     parts = {k: p for k, p in parts.items() if p.notes}
+    # -splitvel: a track's notes at or above the velocity become a separate 'loud' part - a
+    # pianist's accented melody played inside the same part as its softer accompaniment
+    for (ti, ch), p in list(parts.items()):
+        v = (splitvel or {}).get(ti)
+        if v is None or ch == 9:
+            continue
+        loud = Part(ti, ch, [n for n in p.notes if n.vel >= v], progs=set(p.progs), label='loud')
+        p.notes = [n for n in p.notes if n.vel < v]
+        p.label = 'soft'
+        if loud.notes:
+            parts[(ti, ch, 1)] = loud
+        if not p.notes:
+            del parts[(ti, ch)]
     for p in parts.values():
         # the defaults (volume 100, expression 127, no bend) hold until the first event
         p.cc7 = [(0.0, 100)] + chcc7.get(p.channel, [])
@@ -292,12 +309,15 @@ def main():
     poly, bendrange, quiet = 3, 2.0, False
     partpoly = {}
     partdecay = {}
+    splitvel = {}
     pos = []
     while args:
         a = args.pop(0)
         if a == '-poly': poly = int(args.pop(0))
         elif a == '-partpoly':
             t = int(args.pop(0)); partpoly[t] = int(args.pop(0))
+        elif a == '-splitvel':
+            t = int(args.pop(0)); splitvel[t] = int(args.pop(0))
         elif a == '-partdecay':
             t = int(args.pop(0)); partdecay[t] = float(args.pop(0))
         elif a == '-bendrange': bendrange = float(args.pop(0))
@@ -313,7 +333,7 @@ def main():
         print("Error: speed_scale must be positive and decay_scale non-negative")
         sys.exit(1)
 
-    parts = parse_midi(infile, speed_scale)
+    parts = parse_midi(infile, speed_scale, splitvel)
     length = max(n.end for p in parts.values() for n in p.notes) + 1.0
     frames = int(math.ceil(length * FPS))
     print(f"Parsing MIDI file: {infile} - {len(parts)} parts, {length:.1f} seconds, {frames} rows")
@@ -337,7 +357,7 @@ def main():
                 write_file(fn, s)
                 names.append(fn)
                 idx += 1
-            msg = f"track {p.track} ch {p.channel + 1:2d} {progs:9s} {len(p.notes):5d} notes -> {', '.join(names)}"
+            msg = f"track {p.track} ch {p.channel + 1:2d} {progs:9s}{(' ' + p.label) if p.label else ''} {len(p.notes):5d} notes -> {', '.join(names)}"
             if stolen and partpoly.get(p.track, poly) > 1:
                 msg += f" ({stolen} notes stole a slot - more than {partpoly.get(p.track, poly)} at once)"
             print(msg)

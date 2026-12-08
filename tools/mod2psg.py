@@ -12,9 +12,10 @@ current period. Output is close to, but not identical to, the C version.
 
 import ctypes
 import os
-import sys
+import sys, math
 
 from vgmlib import out, atoi, scan_int, scan_float
+from vgmlib.channel import NOISE_TRIGGER
 
 try:
     import numpy as np
@@ -122,6 +123,27 @@ def sample_floats(smp):
     return x
 
 
+def yin(x, rate=44100, fmin=40, fmax=2500, th=0.12):
+    """YIN pitch detector: (frequency, confidence - lower is better) or (None, 1.0)"""
+    W = 1024
+    tmax = min(int(rate / fmin), len(x) - W - 1)
+    tmin = int(rate / fmax)
+    if tmax <= tmin + 2:
+        return None, 1.0
+    a = x[:W]
+    dd = np.array([np.dot(a - x[t:t + W], a - x[t:t + W]) for t in range(tmax)])
+    cm = np.concatenate([[1], dd[1:] * np.arange(1, tmax) / np.maximum(np.cumsum(dd[1:]), 1e-9)])
+    for t in range(tmin, tmax - 1):
+        if cm[t] < th:
+            while t + 1 < tmax and cm[t + 1] < cm[t]:
+                t += 1
+            p0, q, r = cm[t - 1], cm[t], cm[t + 1]
+            den = p0 - 2 * q + r
+            return rate / (t + (0.5 * (p0 - r) / den if den else 0)), cm[t]
+    t = int(np.argmin(cm[tmin:])) + tmin
+    return rate / t, cm[t]
+
+
 class Detector:
     """Per channel peak to peak volume detector (same method as the C version's
     mixer hook): remove DC offset with a one-pole high pass at the 44.1kHz mix
@@ -167,7 +189,7 @@ class Detector:
 
 def usage():
     out("mod2psg [-q] [-d] [-o <n>] [-add <n>] [-speedscale <n>] [-vol <n>] [-volins <ins> <n>]\n")
-    out("        [-tunetone <n>] [-tunenoise <n>] [-tuneins <ins> <n>] [-snr <n>] [-usedrums]\n")
+    out("        [-tunetone <n>] [-tunenoise <n>] [-tuneins <ins> <n>] [-snr <n>] [-usedrums] [-alltone] [-rms] [-tunereport] [-retrig]\n")
     out("        [-forcenoise <str>] [-forcetone <str>] [-forcefreq <ins> <n>] <filename>\n")
     out(" -q - quieter verbose data\n")
     out(" -d - enable parser debug output\n")
@@ -181,6 +203,14 @@ def usage():
     out(" -tuneins <instrument> <float> - scale a specific instrument by float (1.0=no change, 2.0=octave DOWN, 0.5=octave UP, default 1.0)\n")
     out(" -snr <int> - SNR ratio from 1-100 - SNR less than this will be treated as noise (use -d to see estimates)\n")
     out(" -usedrums - read the old DRUMS$ tag from the sample name from the old mod2psg - no autodetection\n")
+    out(" -alltone - every instrument not given with -forcenoise is a tone - no autodetection\n")
+    out(" -retrig - mark each new strike on a noise channel with the retrigger flag (the sample\n")
+    out("        restarting), so fast drum rolls and repeated hits restart the noise\n")
+    out(" -tunereport - measure each instrument's real pitch in the rendered audio (any module\n")
+    out("        format) and print its channel use, the notes it plays and the -tuneins that\n")
+    out("        makes it sound at that pitch\n")
+    out(" -rms - measure volume as the RMS over two rows instead of averaging peak to peak swings\n")
+    out("        (steady levels on low notes and rippled samples, where the swing count per row jumps)\n")
     out(" -forcenoise <instrument> - specify the instrument index to force as noise, repeat as needed\n")
     out(" -forcetone <instrument> - specify the instrument index to force as tone, repeat as needed\n")
     out(" -forcefreq <instrument> <freq> - force an instrument to always use a fixed frequency (may be helpful for noise)\n")
@@ -191,7 +221,7 @@ def usage():
 
 
 def main(argv):
-    out("Import MOD tracker-style files - v20261202 (Python, libxmp)\n\n")
+    out("Import MOD tracker-style files - v20261207 (Python, libxmp)\n\n")
     argc = len(argv)
     if argc < 2:
         usage()
@@ -208,6 +238,10 @@ def main(argv):
     verbose = True
     debug = debug2 = False
     useDrums = False
+    allTone = False
+    rmsVol = False
+    tuneReport = False
+    retrig = False
     snrcutoff = 70
     output = 0
     addout = 0
@@ -238,6 +272,14 @@ def main(argv):
             debug2 = True   # hidden command for even more debug output
         elif a == '-usedrums':
             useDrums = True
+        elif a == '-alltone':
+            allTone = True
+        elif a == '-rms':
+            rmsVol = True
+        elif a == '-tunereport':
+            tuneReport = True
+        elif a == '-retrig':
+            retrig = True
         elif a == '-snr':
             if arg + 1 >= argc:
                 out("Not enough arguments for -snr parameter.\n")
@@ -347,7 +389,7 @@ def main(argv):
         out("Failed to open '%s'\n" % name)
         return 1
 
-    from vgmlib.xmp import Player, XMP_PLAYER_INTERP, XMP_INTERP_SPLINE, XMP_PLAYER_MIX
+    from vgmlib.xmp import Player, XMP_PLAYER_INTERP, XMP_INTERP_SPLINE, XMP_PLAYER_MIX, XMP_SAMPLE_LOOP
     try:
         player = Player(data, 44100)
     except OSError as e:
@@ -395,6 +437,11 @@ def main(argv):
                     x = (x << 1) & 0xFFFFFFFF
 
     for idx in range(MAX_INSTRUMENTS):
+        if allTone:
+            # no autodetection: only the instruments given with -forcenoise are noise (chord
+            # samples, orchestra hits and distorted guitars read as noisy and would vanish
+            # into the noise channel)
+            forceTone[idx] = not forceNoise[idx]
         if forceNoise[idx]:
             isForced[idx] = True
             isNoise[idx] = True
@@ -483,6 +530,8 @@ def main(argv):
     # render each channel on its own, measuring the volume and tracking the pitch
     if verbose:
         out("Playing out song...\n")
+    tr_use, tr_per, tr_meas = {}, {}, {}     # tunereport: uses per channel, periods, measurements
+    trg = []        # per channel list: a strike on this row (-retrig)
     avg = []        # per channel list of average peak to peak per row (or None)
     per = []        # per channel list of (period, sample) per row
     rows = None
@@ -495,6 +544,10 @@ def main(argv):
         for c in range(channels):
             player.mute(c, c != ch)
         det = Detector()
+        prev = np.zeros(blocksize, dtype='<i2')
+        hist = []           # tunereport: the last 3 rows' audio and (period, sample)
+        lastpos, lastsmp = 0, 0
+        t_list = []         # -retrig: the sample restarted in this row
         a_list = []
         p_list = []
         while True:
@@ -505,7 +558,16 @@ def main(argv):
                 break
             ci = f.channel_info[ch]
             pcm = np.frombuffer(buf, dtype='<i2')
-            if not pcm.any() and det.dcacc == 0 and det.lastvol == 0:
+            if rmsVol:
+                # RMS over this row and the one before (1470 samples - a whole cycle down to
+                # 30Hz), DC removed, as the peak to peak size of a sine with that RMS
+                win = np.concatenate([prev, pcm]).astype(np.float64) * (2 * LEVEL_CAL)
+                prev = pcm.copy()
+                if not win.any():
+                    a_list.append(None)
+                else:
+                    a_list.append(float(np.sqrt(np.mean((win - win.mean()) ** 2))) * 2 * math.sqrt(2))
+            elif not pcm.any() and det.dcacc == 0 and det.lastvol == 0:
                 a_list.append(None)
             else:
                 total, cnt = det.block((pcm.astype(np.float64) * (2 * LEVEL_CAL)).astype(np.int64).tolist())
@@ -517,10 +579,30 @@ def main(argv):
             if smp and ci.sample in smpfix:
                 period *= smpfix[ci.sample]
             p_list.append((period, smp))
+            # a strike: a new sample, or the play position jumped back (not a loop wrapping)
+            pos = ci.position
+            trig = bool(smp) and ci.volume > 0 and (smp != lastsmp or (pos < lastpos and not (
+                samples[smp - 1].flg & XMP_SAMPLE_LOOP and pos >= samples[smp - 1].lps)))
+            t_list.append(trig)
+            lastpos, lastsmp = (pos, smp) if ci.volume > 0 else (0, 0)
+            if tuneReport:
+                hist = (hist + [(pcm.copy(), period, smp)])[-3:]
+                if smp and period:
+                    tr_use.setdefault(smp, {}).setdefault(ch, 0)
+                    tr_use[smp][ch] += 1
+                    tr_per.setdefault(smp, []).append(period)
+                # a note held 3 rows on one sample: measure the middle of it
+                if len(hist) == 3 and smp and period and all(h[1] == period and h[2] == smp for h in hist) \
+                        and len(tr_meas.get(smp, [])) < 40 and pcm.any():
+                    x = np.concatenate([h[0] for h in hist]).astype(np.float64)
+                    f, q = yin(x - x.mean())
+                    if f and q < 0.2:
+                        tr_meas.setdefault(smp, []).append((f, period))
         if rows is None or len(a_list) < rows:
             rows = len(a_list)
         avg.append(a_list)
         per.append(p_list)
+        trg.append(t_list)
         if verbose:
             out("\rChannel %d of %d..." % (ch + 1, channels))
     if verbose:
@@ -537,6 +619,33 @@ def main(argv):
         if v > 0xffff:
             v = 0xffff
         return v >> 8
+
+    if tuneReport:
+        names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+        def note(f):
+            m = int(round(69 + 12 * math.log2(f / 440.0)))
+            return '%s%d' % (names[m % 12], m // 12 - 1)
+        def counter_freq(raw, smp, tune):
+            c = raw / 4096.0 * 4 * FreqScale * tune / PERIOD_DIV
+            return 111860.8 / c if c else 0
+        out("\nTune report (pitch measured in the rendered audio; tuneins_true makes the output\n")
+        out("counter sound at that pitch; channels 1-based: rows played)\n")
+        for smp in sorted(tr_use):
+            nm = sname[smp - 1][:22] if smp - 1 < len(sname) else ''
+            use = ' '.join('ch%d:%d' % (c + 1, n) for c, n in sorted(tr_use[smp].items()))
+            m = tr_meas.get(smp, [])
+            if len(m) < 2:
+                out("%2d %-22s %s  (unpitched or too short to measure%s)\n" % (
+                    smp, nm, use, ', NOISE' if isNoise[smp] else ''))
+                continue
+            # tuneins that makes the output pitch the measured pitch, per note; median
+            t = sorted(counter_freq(raw, smp, 1.0) / f for f, raw in m)
+            med = t[len(t) // 2]
+            spread = max(abs(1200 * math.log2(x / med)) for x in t[len(t) // 4:len(t) * 3 // 4 + 1])
+            lo, hi = max(tr_per[smp]), min(tr_per[smp])
+            out("%2d %-22s %s  tuneins_true %.4f (%d notes, +-%dc) plays %s-%s%s\n" % (
+                smp, nm, use, med, len(m), spread, note(counter_freq(lo, smp, med)),
+                note(counter_freq(hi, smp, med)), ', NOISE' if isNoise[smp] else ''))
 
     if bAutoVol:
         # calculate a volume scale ratio to max out the song
@@ -569,7 +678,7 @@ def main(argv):
                 period = fixedFreq[smp]
             if smp:
                 if isNoise[smp]:
-                    noise_t[r], noise_v[r] = period, vol
+                    noise_t[r], noise_v[r] = period | (NOISE_TRIGGER if retrig and trg[ch][r] else 0), vol
                 else:
                     tone_t[r], tone_v[r] = period, vol
             if debug2:
@@ -607,7 +716,10 @@ def main(argv):
             out("Failed to open output file %s, code %d\n" % (fn, e.errno or 0))
             return -1
         if verbose:
-            out("-Writing channel %d as %s...\n" % (channum - 1, fn))
+            # the files are numbered over the non-empty outputs only - say which module channel
+            # each one came from
+            out("-Writing channel %d as %s (module channel %d %s)...\n" % (
+                channum - 1, fn, idx % MAX_CHANNELS + 1, "noise" if idx >= MAX_CHANNELS else "tone"))
         with fp:
             fp.write(''.join("0x%08X,0x%02X\n" % (outTone[idx][r] & 0xFFFFFFFF, outVol[idx][r])
                              for r in range(rows)))

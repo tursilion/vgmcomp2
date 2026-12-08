@@ -9,8 +9,8 @@ periodic, 0x40000 map to channel 3). All channel files of a song must have the s
 ## Importers
 | Tool | Notes |
 |---|---|
-| mod2psg [opts] file | -forcenoise/-forcetone (one instrument per flag!), -forcefreq ins rate (decimal), -tuneins ins f, -volins ins f, -vol f (pins auto scale), -speedscale, -d debug. Python version plays via libxmp (MOD/S3M/XM/IT and many more): close to, not identical to, the old exe - an auto scale pinned with the old exe may need rechecking |
-| midi2psg.py [opts] file.mid | -poly n, -partpoly track n, -partdecay track scale, -bendrange n; speed/decay scale positional |
+| mod2psg [opts] file | -alltone (no noise autodetection: only -forcenoise instruments are noise - use it), -rms (volume as RMS over two rows - steady on low notes and rippled samples; use it), -tunereport (per instrument: channel use, pitch measured in the rendered audio, tuneins_true, notes played - any format), -retrig (noise rows where the drum sample restarts get the retrigger flag - drum rolls and repeated hits restart; use it), -forcenoise/-forcetone (one instrument per flag!), -forcefreq ins rate (decimal), -tuneins ins f, -volins ins f, -vol f (pins auto scale), -speedscale, -d debug. Python version plays via libxmp (MOD/S3M/XM/IT and many more): close to, not identical to, the old exe - an auto scale pinned with the old exe may need rechecking |
+| midi2psg.py [opts] file.mid | -poly n, -partpoly track n, -partdecay track scale, -splitvel track vel (loud notes -> own part), -bendrange n; speed/decay scale positional |
 | vgm_psg2psg / vgm_ay2psg / vgm_md2psg / vgm_nes2psg / vgm_gb2psg / vgm_pokey2psg | -add n to offset channel numbers when combining chips; vgm_md2psg -dacnoise [lo,hi] maps DAC drums to noise rates by brightness with a retrigger per hit; -carriermul adds the carrier MUL octave to FM pitch (check per section); -retrig marks same-note re-strikes |
 | sid2psg -len s [-subtune n] file.sid | length mandatory |
 | voice2psg [-channels n] [-mode lpc] [-noise] file.wav | Python version is the improved one (old exe: loudest FFT bins only) |
@@ -23,11 +23,11 @@ periodic, 0x40000 map to channel 3). All channel files of a song must have the s
 | scalepitch f ch | counter x f (0.5 octave up) | rests (freq 0) become 1 - do mutetones before it |
 | scalevolume f ch / -maximize | volume x f | clips at 255 |
 | clipmaxvol max ch | caps volume | |
-| smoothvolume [-hermite\|-cubic] ch | 3-row average | gives rests volume - follow with mutetones -SN |
+| smoothvolume [-hermite\|-cubic\|-notes [-window n]] ch | 3-row average; -notes: n-row (default 5) average within each note only | plain modes give rests volume and smear attacks across note changes - follow with mutetones -SN (which also mutes notes under the SN floor: run it after octave moves). -notes keeps rests silent, attacks and re-strikes intact - use it |
 | mutetones -SN\|-AY\|-SID ch | mutes out-of-range and freq-0 rows | |
 | cliptones -SN ch | clamps range | changes the note - prefer foldoctave.py |
 | despeckle [-bridge n] ch | mutes lone rows, fills single-row gaps; -bridge fills 1-n row gaps between notes (70%/50% dip) | gaps without -bridge only filled if same data both sides |
-| cleardupes [-tol n] [-minrun n] a b | mutes b where equal to a (within n counts, for n+ rows) | renames BOTH inputs to .dupes.old; -tol 2 -minrun 3 for real use |
+| cleardupes [-tol n] [-minrun n] [-keep] a b | mutes b where equal to a (within n counts, for n+ rows) | renames BOTH inputs to .dupes.old; -tol 2 -minrun 3 for real use; -keep: the note stays on the channel already playing it and its continuation moves over when that channel stops - a drone held by several parts doesn't hop channels (use it) |
 | underlaytones [-minrest n] a b | a fills b's silences (b priority), result in b | -minrest 6: only real rests |
 | arptones / arp3tones | merge 2/3 channels as arpeggio | result in the first file |
 | mergenoise a b | louder wins, result in a | won't overwrite an existing .merge.old |
@@ -36,7 +36,7 @@ periodic, 0x40000 map to channel 3). All channel files of a song must have the s
 | bass2noise [-volscale f] / noise2bass | bass <-> periodic SN noise | -volscale 2.5-3: periodic noise is ~12dB quieter than a square; pack with `vgmcomp2 -forcechan 2` |
 | trimsilence [-minvol n] ch / padsilence | whole song | -minvol 16 also trims inaudible tails |
 | fmdrums2noise [-split n] [-fixed r] in_ton out_noi | FM drum channel -> noise by hit start pitch | writes a new file; input unchanged |
-| pickvoice [-low] [-rank n] [-minvol n] out in1 in2 [...] | highest (-low: lowest; -rank 2: second from the top - an inner voice) sounding note of the inputs per row -> new file | for MIDI chord parts split over slots: the melody on top / bass under; a note under -minvol (16) doesn't count, so fading tails don't win |
+| pickvoice [-low] [-rank n [-strict]] [-sparse\|-busy [-window rows]] [-minvol n] [-min c] [-max c] out in1 in2 [...] | highest (-low: lowest; -rank 2: second from the top - an inner voice; -sparse/-busy: the input with the fewest/most note starts within +-window rows (60)) sounding note of the inputs per row -> new file; -strict: silent when fewer than rank notes sound | for MIDI chord parts split over slots: the melody on top / bass under; a note under -minvol (16) doesn't count, so fading tails don't win; -minvol 80 = only recently struck notes of a ringing piano; -min/-max counter range (-min 428 = below C4: a piano's left hand); MODs: -sparse follows a melody that one instrument plays on one channel while a fast riff plays on another (both bouncing between channels), -sparse -rank 2 -strict gives the riff only while both play |
 | changespeed ch hz | resample whole song | |
 | reducetonecnt / reducevolumecnt | fit 256 note limit / compress better | for vgmcomp2 packing; reducetonecnt now really snaps near-musical notes (-nosnap to disable) |
 

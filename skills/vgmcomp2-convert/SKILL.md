@@ -95,8 +95,9 @@ Details and reasoning for each are in `references/techniques.md`. The short vers
   don't spill into a second slot that gets dropped.
 - **Volume detector**: mod2psg misreads rippled or off-centre samples (bass synths, pads)
   as very quiet and jittery. Measure per instrument (`instlevels.py`), boost with `-volins`,
-  pin `-vol <original auto scale>` (or mod2psg rescales everything back down), then
-  `smoothvolume` + `mutetones -SN` (re-mute true rests) + `despeckle`.
+  pin `-vol <original auto scale>` (or mod2psg rescales everything back down). Its per-row
+  volume ripples on every sample: run `smoothvolume -notes` on every tone line (averages
+  within notes; rests and attacks kept), then `despeckle`.
 - **No 1-2 row dropouts.** Drops to zero are soft on FM but harsh clicks on the SN square.
   FM key-offs and drivers that cut notes for a frame -> `despeckle -bridge 2` before the
   merges, plain `despeckle` after. Fill rests only where they are real

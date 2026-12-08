@@ -15,6 +15,11 @@ Each MOD channel becomes `_tonNN` (pitched instruments) and `_noiNN` (noise inst
 numbered after the tones), so a 4 channel MOD can give 8 files.
 
 Reconnaissance:
+- `mod2psg -alltone -tunereport song` (current versions, any format libxmp reads - S3M, XM,
+  IT too): per instrument the rows played on each channel, its pitch measured in the rendered
+  audio, the `-tuneins` for that pitch and the notes it plays. Instruments it can't measure,
+  or whose measurements spread over octaves (a sweep), are drums or effects. modinfo.py and
+  sampletune.py below read ProTracker MODs only.
 - `modinfo.py song.mod -positions` - samples, which instrument plays on which channel,
   per-order-position instrument table with start rows (60hz), effects used.
 - `sampletune.py song.mod` - real pitch of each sample and suggested `-tuneins`.
@@ -27,6 +32,16 @@ Reconnaissance:
   sample 1). It was a human estimate - use it as a hint only.
 
 Import options that matter:
+- `-alltone`: no noise autodetection (current versions) - only the `-forcenoise` instruments
+  are noise. Prefer it.
+- `-rms` (current versions): volume as the RMS over two rows. The default detector averages
+  the peak to peak swings finished inside each 1/60s row; a low note (65Hz: about one cycle
+  per row) or a rippled sample gives 0-2 swings, so the level jumps row to row and rows with
+  no finished swing read as silence (12 2 14 14 2 13 on one held note - heard as stutter;
+  a slow beat on others - heard as noisy). Prefer it, then `smoothvolume -notes`.
+- `-retrig` (current versions): marks every drum strike (the sample restarting) with the noise
+  retrigger flag. Without it a fast roll has no silence between hits, a hit detector sees
+  one long hit, and decaying it fades the roll out before it ends.
 - `-forcenoise <n>` / `-forcetone <n>`: ONE instrument per flag - repeat the flag. (The
   manual says comma lists; the code uses atoi, so `5,6,7` silently means just 5.)
 - `-forcefreq <ins> <16|32|64>`: fixed SN noise rate per drum (16 high ... 64 low).
@@ -41,9 +56,48 @@ Common MOD traits:
 - Stereo doubling: the same notes on two channels (Amiga stereo width) -> cleardupes.
 - Alternating melodies across two channels -> newestwins.py (see techniques).
 - Chord samples (one sample = a whole chord): one channel can only play one pitch - use the
-  root at the chord's real pitch; check peaks to find it.
+  root at the chord's real pitch; check peaks to find it. The pitch detector locks onto a
+  subharmonic of the chord (C1 for a C4 triad): take the lowest strong peak that names the
+  chord's root, not sampletune's tuneins_true.
 - Sustained 4-voice chords in the middle register: one voice must go - keep melody and bass
   first, then the most characteristic voice.
+- Channels change roles by instrument: the bass borrows the lead's channel for a passage, a
+  chord-stab melody moves to another channel, drums and notes share one. Arrange by instrument,
+  not by channel: import again with only one role's instruments audible (`-volins <ins> 0` for
+  all the others, `-vol` pinned to the full import's scale, same `-tuneins`), then build the
+  line across channels (`pickvoice` top for the melody, `-low` for the bass). Judging octave
+  moves on a whole channel that only lends a passage to the bass shifts the melody by mistake.
+- Stereo bouncing: trackers move a part between channels for stereo (Amiga 0/3 left, 1/2
+  right - so a part hops 0<->2 or 1<->3 and similar). Never take one channel as "the melody"
+  without checking where the melody instrument plays in every section; when you drop a
+  channel, check what it carries (maybe only sometimes) and fill it in. One instrument
+  playing the melody on one channel and a fast riff on another: the top note takes the riff
+  whenever it is higher and the melody goes missing - `pickvoice -sparse` (fewest note starts
+  nearby) follows the melody, `-sparse -rank 2 -strict` the riff while both play.
+- One instrument playing the same line on several channels: check which copy carries the
+  effects (1xx/2xx slides, vibrato) - the lowest/highest-note pick can take a plain copy and
+  lose them. Pick the copy with the effects, the plain one filling its gaps.
+- Check coverage after arranging: for every module channel, count the rows where it sounds a
+  note (volume 32+) that no output channel plays at that row - compare pitch classes within a
+  third of a semitone (octave moves are fine; a song tuned a quarter tone off standard pitch
+  puts notes either side of a semitone boundary, so don't round to note names). A channel
+  with 10%+ of its notes missing is a dropped part: find the section and fill or swap it in.
+- mod2psg numbers its files over the non-empty outputs only (`_ton00` is not always module
+  channel 1; noise files follow the tones). Current versions print the module channel of each
+  file in the "-Writing" lines - read the mapping from there.
+- Import with `-alltone` and list the drums with `-forcenoise`/`-forcefreq`: mod2psg's noise
+  detector calls chord samples (major/minor "dur"/"moll" stabs), orchestra hits and distorted
+  guitars noise, and they vanish into the noise channel - a whole chord part went missing
+  that way. Check the noise files' instruments if a part seems absent.
+- Orchestra hits ("hit", "hitme", "stab", "orch") are a chord in one sample, not speech: play
+  them as a tone at the chord root. Only treat a sample as a voice
+  when its name says speech (voice, vox, a word or phrase) and its pitch track moves like one.
+- One instrument striking across all four channels (a piano piece where every strike
+  matters): share its strikes over two SN channels, each new strike replacing the older note
+  (round robin), and keep the third for background. Song-specific - see the MODS build
+  script's `rr` lines.
+- Chip-style modules use tiny looped samples (one waveform cycle); `sampletune.py` measures
+  them with the loop repeated.
 
 ## MIDI (midi2psg.py, in vgmcomp2 `tools/` - older installs: the `midi2psg` folder)
 
@@ -98,6 +152,18 @@ string pads that duplicate stabs, reverse cymbals etc. are cut.
   4s+ per channel and check which unused parts play there.
 - A choir or organ playing chords alone (no separate parts): top, `pickvoice -rank 2` and
   `-low` give three voices from the one part.
+- A solo piano (one part, broken chords left ringing - 10 notes at once) is the hard case:
+  the notes overlap, so "top note" is mostly the highest note still ringing and the "bass"
+  wanders up when only high notes ring - heard as a mess. Count only recently struck notes
+  (`pickvoice -minvol 80`, about the first second at normal decay - don't slow the decay
+  here), split the hands by pitch (melody `-max 427` = above C4, bass `-min 428`), and keep
+  the second voice well under the melody. High piano notes are shrill as squares: take
+  notes above ~A5 down a few dB.
+  Pitch alone still mixed melody and arpeggio up ("still pretty messed up"). What worked: a
+  performed piano part ACCENTS its melody - look at the velocity histogram (a peak at
+  ~112-127 above C4) and split with `midi2psg -splitvel <track> <velocity>`: the loud part's
+  right-hand top is the melody, the soft part is the accompaniment. Fill the melody only in
+  long soft passages where no note is accented.
 - GM basses sit at E1-G1, two octaves under the SN floor. Shift the line as many whole
   octaves as it needs (one shift + folding the rest breaks its contour everywhere). Raised two
   octaves it often lands on the chord or riff parts; with no drums in the song, `bass2noise`

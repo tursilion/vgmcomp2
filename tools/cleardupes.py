@@ -8,7 +8,7 @@ RENAME = ".dupes.old"
 
 
 def usage():
-    out("cleardupes [-tol <n>] [-minrun <n>] <chan1> <chan2>\n")
+    out("cleardupes [-tol <n>] [-minrun <n>] [-keep] <chan1> <chan2>\n")
     out("Mutes channel 2 any time both channels have the same note.\n")
     out("If chan2 was louder, its volume is transfered to chan1.\n")
     out("-tol <n> - notes up to n counts apart are the same note (default 0 = exact).\n")
@@ -18,6 +18,11 @@ def usage():
     out("-minrun <n> - only clear where the notes match for n or more rows in a row\n")
     out("              (default 1). 3 or more leaves a vibrato note that briefly crosses a\n")
     out("              steady note alone - that is a deliberate sound, not a duplicate.\n")
+    out("-keep - the note stays on the channel already playing it: a run of the same note is\n")
+    out("        kept on chan2 when chan2 was holding it first (chan1 muted instead), and when\n")
+    out("        the keeping channel stops while the other carries on with that note, the rest\n")
+    out("        of it moves over too - a held note doesn't hop between channels (compresses\n")
+    out("        better). Without it chan1 always wins.\n")
     out("Original files are renamed to " + RENAME + "\n")
 
 
@@ -26,11 +31,14 @@ def main(argv):
 
     tol = 0         # counts apart that still count as the same note
     minrun = 1      # matching rows in a row needed before they are cleared
+    keep = False    # keep a doubled note on the channel already holding it
     arg = 1
     while arg < len(argv) and argv[arg][:1] == '-':
         if argv[arg] == '-tol' and arg + 1 < len(argv):
             arg += 1
             tol = max(0, atoi(argv[arg]))
+        elif argv[arg] == '-keep':
+            keep = True
         elif argv[arg] == '-minrun' and arg + 1 < len(argv):
             arg += 1
             minrun = max(1, atoi(argv[arg]))
@@ -59,9 +67,17 @@ def main(argv):
         return (not muted(dat[0][idx], vol[0][idx])) and (not muted(dat[1][idx], vol[1][idx])) and \
             abs(dat[0][idx] - dat[1][idx]) <= tol
 
+    def sounds(c, idx):
+        return vol[c][idx] > 0 and not muted(dat[c][idx], vol[c][idx])
+
+    def near(a, b):
+        return abs((a & 0xffff) - (b & 0xffff)) <= tol
+
     # handle the duplicate check
     chan2mutes = 0
     chan1vols = 0
+    moved_to2 = 0       # -keep: doubled rows kept on chan2
+    carried = 0         # -keep: rows of a note carried over to the keeping channel
     idx = 0
     while idx < row:
         if not same(idx):
@@ -71,17 +87,36 @@ def main(argv):
         while end < row and same(end):
             end += 1
         if end - idx >= minrun:
+            win, lose = 0, 1
+            if keep and idx and sounds(1, idx - 1) and near(dat[1][idx - 1], dat[1][idx]) and \
+                    not (sounds(0, idx - 1) and near(dat[0][idx - 1], dat[0][idx])):
+                win, lose = 1, 0        # chan2 was holding the note first
+                moved_to2 += end - idx
             for j in range(idx, end):
                 # notes are the same, check volume only
-                if vol[1][j] > vol[0][j]:
-                    vol[0][j] = vol[1][j]
-                    chan1vols += 1
-                vol[1][j] = 0
-                chan2mutes += 1
+                if vol[lose][j] > vol[win][j]:
+                    vol[win][j] = vol[lose][j]
+                    chan1vols += win == 0
+                vol[lose][j] = 0
+                chan2mutes += lose == 1
+            if keep:
+                # the keeping channel stopped but the other carries on with the note: move the
+                # rest of it over, as long as the keeping channel stays silent
+                last = dat[win][end - 1]
+                j = end
+                while j < row and not sounds(win, j) and sounds(lose, j) and near(dat[lose][j], last):
+                    dat[win][j], vol[win][j] = dat[lose][j], vol[lose][j]
+                    vol[lose][j] = 0
+                    last = dat[win][j]
+                    carried += 1
+                    j += 1
+                end = max(end, j)
         idx = end
 
     out("%d volume updates to channel 1\n" % chan1vols)
     out("%d mutes on channel 2\n" % chan2mutes)
+    if keep:
+        out("%d doubled rows kept on channel 2 (it held the note first), %d rows carried over\n" % (moved_to2, carried))
 
     for idx in range(2):
         if not write_channel(names[idx], dat[idx], vol[idx], row):

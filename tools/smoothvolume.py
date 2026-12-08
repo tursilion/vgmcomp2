@@ -14,17 +14,31 @@ def main(argv):
     out("VGMComp2 Volume Smoothing Tool - v20200919 (Python)\n\n")
 
     if len(argv) < 2:
-        out("smoothvolume [-hermite|-cubic] <channel input>\n")
+        out("smoothvolume [-hermite|-cubic|-notes [-window <n>]] <channel input>\n")
         out("Performs a smoothing function on the volume component.\n")
         out("Original file is renamed to " + RENAME + "\n")
         out("-hermite - Use a Hermite interpolation instead of average\n")
         out("-cubic - use a cubic interpolation instead of average\n")
+        out("-notes - average within each note only (a run of sounding rows on one frequency;\n")
+        out("         steps under a quarter tone - vibrato, slides - continue the note):\n")
+        out("         rests stay silent, nothing leaks across a note change, the attack row is\n")
+        out("         kept (a jump to over twice the level is a re-strike). For sampled sources\n")
+        out("         (mod2psg) whose volume ripples row to row.\n")
+        out("-window <n> - with -notes, rows averaged (odd, default 5)\n")
         return 1
 
-    opts = {'mode': MODE_AVERAGE}
+    opts = {'mode': MODE_AVERAGE, 'notes': False, 'window': 5, 'want': False}
 
     def opt(a):
-        if a == '-hermite':
+        if opts['want']:
+            opts['want'] = False
+            opts['window'] = max(1, int(a)) | 1
+            return None
+        if a == '-notes':
+            opts['notes'] = True
+        elif a == '-window':
+            opts['want'] = True
+        elif a == '-hermite':
             opts['mode'] = MODE_HERMITE
             out("Using Hermite interpolation\n")
         elif a == '-cubic':
@@ -32,7 +46,13 @@ def main(argv):
             out("Using Cubic interpolation\n")
         return None
 
-    arg, rc = skip_dash_args(argv, 1, opt)
+    # -window takes a value: let skip_dash_args see it as an option-like argument
+    argv = [a if i == 0 or argv[i - 1] != '-window' else '-' + a for i, a in enumerate(argv)]
+
+    def opt2(a):
+        return opt(a[1:] if opts['want'] else a)
+
+    arg, rc = skip_dash_args(argv, 1, opt2)
     if rc is not None:
         return rc
     mode = opts['mode']
@@ -42,6 +62,39 @@ def main(argv):
         return r
     name, dat, vol, row = r
     out("Imported %d rows\n" % row)
+
+    if opts['notes']:
+        # within-note moving average: rests and note changes are boundaries, the first row of
+        # each note (the attack) keeps its level
+        half = opts['window'] // 2
+
+        def samenote(a, b):
+            a, b = a & 0xffff, b & 0xffff
+            return a == b or (a and b and abs(a - b) <= 0.03 * min(a, b))
+        orig = list(vol)
+        changed = 0
+        idx = 0
+        while idx < row:
+            if orig[idx] == 0:
+                idx += 1
+                continue
+            end = idx
+            # vibrato and slides stay one note: a step under a quarter tone from the previous row
+            # (3%) continues it
+            # a jump to over twice the level (and 24+ up) is a re-strike of the same note
+            while end + 1 < row and orig[end + 1] and samenote(dat[end], dat[end + 1]) and \
+                    not (orig[end + 1] > 2 * orig[end] and orig[end + 1] >= orig[end] + 24):
+                end += 1
+            for k in range(idx + 1, end + 1):
+                a, b = max(idx + 1, k - half), min(end, k + half)
+                v = cint(sum(orig[a:b + 1]) / (b - a + 1) + 0.5)
+                v = max(1, min(255, v))
+                if v != vol[k]:
+                    vol[k] = v
+                    changed += 1
+            idx = end + 1
+        out("%d volumes updated\n" % changed)
+        return save_single(name, dat, vol, row)
 
     # just process the volume through the smoothing function. Note this skips
     # the first 2 and last 2 samples, so make sure it starts and ends at zero.

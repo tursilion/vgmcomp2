@@ -8,6 +8,7 @@
 #   octaves up    - whole octaves needed so the lowest note clears -floor (default 109.4Hz =
 #                   SN counter 0x3ff; use ~27 for AY, ~2 for SID)
 #   tuneins_fit   - tuneins_true shifted by those octaves
+# Short looped samples (chip waveforms) are measured with the loop repeated.
 # Chord samples show several strong peaks - pick the chord root by ear/peaks. Unpitched samples
 # (drums, noise) show low confidence (conf > ~0.3) and should be forced to noise instead.
 # Bass instruments often sound better at true pitch plus foldoctave on the few low notes,
@@ -45,10 +46,17 @@ def main():
     if '-ins' in a: i = a.index('-ins'); only = set(map(int, a[i + 1].split(','))); del a[i:i + 2]
     d = open(a[0], 'rb').read()
     order = list(d[952:952 + d[950]]); npat = max(order) + 1
-    off = 1084 + npat * 1024; S = {}
+    off = 1084 + npat * 1024; S = {}; short = set()
     for i in range(31):
         o = 20 + i * 30; ln = int.from_bytes(d[o + 22:o + 24], 'big') * 2
         S[i + 1] = np.array([b - 256 if b > 127 else b for b in d[off:off + ln]], float); off += ln
+        # chip-style samples: a tiny loop (one or a few waveform cycles) that is too short to
+        # measure as is - repeat the loop to the length the pitch detector needs
+        ls, ll = int.from_bytes(d[o + 26:o + 28], 'big') * 2, int.from_bytes(d[o + 28:o + 30], 'big') * 2
+        if len(S[i + 1]) < 4096 and ll > 2 and ls + ll <= ln:
+            loop = S[i + 1][ls:ls + ll]
+            S[i + 1] = np.concatenate([S[i + 1][:ls], np.tile(loop, 8192 // ll + 1)])
+            short.add(i + 1)
     pers = collections.defaultdict(set); last = [0] * 4
     for p in order:
         for r in range(64):
@@ -76,6 +84,7 @@ def main():
         while fmin * 2 ** k < floor: k += 1
         T = ASSUMED / f
         tag = '  (low confidence - unpitched?)' if q > 0.3 else ''
+        if i in short: tag += '  (short loop, measured repeated)'
         print('%2d %s at C-2 (%.1fHz, conf %.2f)%s  peaks %s' % (i, nm(f), f, q, tag, peaks))
         if pk:
             # the pitch detector can lock onto a subharmonic - compare with the strongest peak
