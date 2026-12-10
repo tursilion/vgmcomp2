@@ -8,7 +8,7 @@ RENAME = ".dupes.old"
 
 
 def usage():
-    out("cleardupes [-tol <n>] [-minrun <n>] [-keep] <chan1> <chan2>\n")
+    out("cleardupes [-tol <n>] [-minrun <n>] [-keep|-newest] <chan1> <chan2>\n")
     out("Mutes channel 2 any time both channels have the same note.\n")
     out("If chan2 was louder, its volume is transfered to chan1.\n")
     out("-tol <n> - notes up to n counts apart are the same note (default 0 = exact).\n")
@@ -23,6 +23,10 @@ def usage():
     out("        the keeping channel stops while the other carries on with that note, the rest\n")
     out("        of it moves over too - a held note doesn't hop between channels (compresses\n")
     out("        better). Without it chan1 always wins.\n")
+    out("-newest - the opposite of -keep: the channel that struck its note most recently keeps\n")
+    out("        the doubled run (the other is muted for it and carries on after) - a short note\n")
+    out("        struck on a long note's pitch keeps its attack, so a bass or riff under held\n")
+    out("        chord samples (which play their root on the chip) keeps its rhythm.\n")
     out("Original files are renamed to " + RENAME + "\n")
 
 
@@ -32,6 +36,7 @@ def main(argv):
     tol = 0         # counts apart that still count as the same note
     minrun = 1      # matching rows in a row needed before they are cleared
     keep = False    # keep a doubled note on the channel already holding it
+    newest = False  # give a doubled note to the channel that struck it last
     arg = 1
     while arg < len(argv) and argv[arg][:1] == '-':
         if argv[arg] == '-tol' and arg + 1 < len(argv):
@@ -39,6 +44,8 @@ def main(argv):
             tol = max(0, atoi(argv[arg]))
         elif argv[arg] == '-keep':
             keep = True
+        elif argv[arg] == '-newest':
+            newest = True
         elif argv[arg] == '-minrun' and arg + 1 < len(argv):
             arg += 1
             minrun = max(1, atoi(argv[arg]))
@@ -73,6 +80,14 @@ def main(argv):
     def near(a, b):
         return abs((a & 0xffff) - (b & 0xffff)) <= tol
 
+    def onset(c, idx):
+        # the row this channel's current note started: back while it sounds at the same pitch
+        # and isn't re-struck (a jump to over 1.5x the level)
+        j = idx
+        while j and sounds(c, j - 1) and near(dat[c][j - 1], dat[c][j]) and not vol[c][j] > vol[c][j - 1] * 1.5 + 16:
+            j -= 1
+        return j
+
     # handle the duplicate check
     chan2mutes = 0
     chan1vols = 0
@@ -88,7 +103,10 @@ def main(argv):
             end += 1
         if end - idx >= minrun:
             win, lose = 0, 1
-            if keep and idx and sounds(1, idx - 1) and near(dat[1][idx - 1], dat[1][idx]) and \
+            if newest and onset(1, idx) > onset(0, idx):
+                win, lose = 1, 0        # chan2 struck its note later
+                moved_to2 += end - idx
+            elif keep and idx and sounds(1, idx - 1) and near(dat[1][idx - 1], dat[1][idx]) and \
                     not (sounds(0, idx - 1) and near(dat[0][idx - 1], dat[0][idx])):
                 win, lose = 1, 0        # chan2 was holding the note first
                 moved_to2 += end - idx
@@ -117,6 +135,8 @@ def main(argv):
     out("%d mutes on channel 2\n" % chan2mutes)
     if keep:
         out("%d doubled rows kept on channel 2 (it held the note first), %d rows carried over\n" % (moved_to2, carried))
+    elif newest:
+        out("%d doubled rows kept on channel 2 (it struck the note last)\n" % moved_to2)
 
     for idx in range(2):
         if not write_channel(names[idx], dat[idx], vol[idx], row):

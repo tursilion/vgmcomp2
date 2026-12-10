@@ -61,83 +61,61 @@ is found. Also read `dist/VGMComp2.pdf` / `.docx` there if you need tool details
 9. **Iterate** on the user's listening feedback. You can measure but you cannot hear; their
    ears are the judge. Turn each complaint into a measurement, fix the cause, re-verify.
 
-## 3. The techniques that matter most
+## 3. Baseline rules
 
-Details and reasoning for each are in `references/techniques.md`. The short version:
+Keep to these; when a song misbehaves, reach for `references/lessons.md` (symptom -> what to
+try). Depth and reasons are in `references/techniques.md`. Goal: the best sounding SN version,
+not the most mathematically exact one - and expect several tries per song.
 
-- **Measure sample tuning, don't trust it.** mod2psg assumes every sample sounds ~C4 at
-  period 428. Real samples can be octaves, a tritone, or 4 semitones off. Use exact measured
-  ratios (`sampletune.py`) so parts stay in tune with each other.
-- **Octaves: shift whole lines, fold only outliers.** Notes below the chip floor (SN
-  counter 0x3ff = ~109Hz) must move. Move a whole line an octave when much of it is low and
-  it has octave jumps; fold only the outliers (`foldoctave.py`) when most of it already fits
-  or when shifting would land it on another part's register. cliptones clamps (wrong note).
-  Count contour breaks: folding turns steps across A2 into 7th+ leaps ("it changes octave
-  here") - with 5+ breaks shift the whole line unless that buries it in the other parts.
-  Basses: if only a few short notes are too low, clip them to the floor (the ear forgives a
-  low bass note's pitch); otherwise shift one octave - two only when one is not even close
-  (40%+ still low, e.g. a GM bass on a G1 pedal). The top end matters too: above ~C7 one SN
-  counter step is 15+ cents (out of tune) and a line centred above A5 sounds shrill - move it
-  (and any fill standing in for it - a bell two octaves over the melody) down.
-- **Unisons: combine doublings, detune coincidences.** Two channels on the same or nearly
-  the same counter interfere - 1-2 counts apart a held note slowly cancels and swells. Real
-  doubling (the same notes together, at any length - echoes landing on the melody, FM and
-  PSG copies) -> `cleardupes -tol 2 -minrun 3` between every pair of parts. Vibrato across
-  a steady note is a deliberate sound, not a duplicate (`-minrun 3` keeps it). Passing
-  coincidences against an arpeggio channel, or a pitch-shifted bass meeting chord tones ->
-  detune a few cents with `scalepitch` (`detunetest.py`; 0.996-1.004, never a whole channel
-  ~1% - that sounds out of tune). Never cleardupes against an arpeggio or staccato channel:
-  it punches a hole in every cycle.
-- **Alternating melodies**: MODs often split one melody across two channels so notes ring
-  into each other. Merge with `newestwins.py` (most recent note wins), *before* cleardupes.
-  Fixed-priority `underlaytones` would drop every other note.
-- **Monophonic MIDI parts**: `midi2psg.py -partpoly <track> 1` so overlapping legato notes
-  don't spill into a second slot that gets dropped.
-- **Volume detector**: mod2psg misreads rippled or off-centre samples (bass synths, pads)
-  as very quiet and jittery. Measure per instrument (`instlevels.py`), boost with `-volins`,
-  pin `-vol <original auto scale>` (or mod2psg rescales everything back down). Its per-row
-  volume ripples on every sample: run `smoothvolume -notes` on every tone line (averages
-  within notes; rests and attacks kept), then `despeckle`.
-- **No 1-2 row dropouts.** Drops to zero are soft on FM but harsh clicks on the SN square.
-  FM key-offs and drivers that cut notes for a frame -> `despeckle -bridge 2` before the
-  merges, plain `despeckle` after. Fill rests only where they are real
-  (`underlaytones -minrest 6`). Verify zero 1-2 row holes and blips in the prepared file.
-- **Balance by ear, not by numbers** - the biggest single improvement. Melody on top, third
-  part ~6dB and bass ~3dB under it in *perceived* level (correct raw levels for register,
-  busyness and sustain; only cut backing), then normalize on the melody's average. Backing at
-  the melody's raw level fights it for attention. `scripts/balance.py` - see techniques.
-- **Melody = what the ear follows**, not the busiest channel: rapid-note figures are background.
-- **Bring back the pop**: swap a dropped part in for a section where it shines and a kept part
-  idles; fill long rests (intros, phrase gaps) with dropped parts - echo channels in the
-  melody's gaps recreate the original's delay.
-- **Arpeggios sound harsher and louder** than a single note at the same volume - mix them
-  well below (x0.4 was right in one tune) so they don't bury what's under them.
-- **Section fixes**: when one part is buried in one section only, use `scalesection.py`
-  instead of changing an instrument everywhere.
-- **Drums**: map to the fixed noise rates (16 high, 32 mid, 64 low). Kicks low, snares mid,
-  hats/cymbals high. FM drum channels -> `fmdrums2noise` (by each hit's start pitch); Genesis
-  DAC drums -> `vgm_md2psg -dacnoise` (by each hit's brightness). Cap loud
-  hits (`clipmaxvol`) if boosted drums sound crunchy. Noise held loud is harsh on the SN:
-  keep drums well under the tones and make every hit decay (judge in SN attenuation steps).
-- **Voices and drum loops** in MODs: render separately (`voice2psg.py`,
-  `drums2noise.py`) and splice at the trigger points (`splicevoice.py`). See
-  `references/sources.md`.
-- **Lengthless sources** (SID, NSF): find the loop, keep exactly one pass
-  (`truncrows.py`).
-- **Trim every song**: `trimsilence -minvol 16` - rips often start/end with dead air or an
-  inaudible fade tail.
+- **Judge every song on its own.** Decide which parts lead and which back, the music's
+  character (soft vs heavy changes the choices), and what to keep, overlap, merge or drop.
+- **SN tone channels are identical - allocate, don't assign roles.** Each part on each source
+  channel is a stream; row by row rank the sounding streams (melody first, then bass, then the
+  rest; louder first within a part), merge same-note unisons into the higher-ranked one, give
+  the top three a free tone channel (a stream keeps its channel while it plays; a held note
+  stays against a same-part challenger unless that is clearly louder, and a 1-2 row newcomer
+  never pushes it out - otherwise crossing chord notes swap every row). A simple
+  source (3 note channels + drums) maps straight across the same way. Fixed roles only for a
+  reason - the compressor packs across channels, so they rarely save much.
+- **A quiet note is still a note.** Discard only fully muted rows. Volume thresholds belong to
+  trimming start/end silence and to losing a conflict when no channel is free. Quiet notes may
+  take a free channel; they never lead.
+- **Play doublings and echoes when a channel is free** - they are filler, never main; skip
+  them only when they would flicker in and out.
+- **Keep the programmed levels.** Melody on top; backing as the source mixed it (a module's
+  own mix can still put the bass over the lead - then balance). Voices at their programmed
+  level (they are often impacts or exclamations; watch the range they play in). No ducking.
+- **Tune by whole octaves.** A non-octave tuning only when the note data (`tunecheck.py`) and
+  a measured pitch agree. A recorded chord sample plays one note on the chip: its third (the
+  root usually doubles the bass).
+- **Octaves change the feel.** Move a line only when it doesn't fit (below the SN floor A2,
+  above C6) - by whole line or whole pattern, not note by note. When a move collides with
+  another part ask whether the line is needed; if it is and there's room, keep it, and a small
+  synth detune (`scalepitch` 0.996-1.004) lets two parts share notes.
+- **It must sound musical.** No 1-2 row holes or blips, no note hopping channels mid-note, no
+  held note dropping out for a frame and coming back (unless the composition does it) - check
+  every build for them; fills only into real rests.
+- **voice2psg is for voices** - it doesn't render music well; select notes and drums instead.
+- **Drums to noise** at fixed rates (16 / 32 / 64), well under the tones, every hit decaying.
+- **Samples are best effort.** Classify each (tone, drum, drum loop, voice); list the uncertain
+  ones in the hand-over. Voices and loops render separately (`voice2psg`, `drums2noise`,
+  `splicevoice`): the newest audible voice wins, a silent one doesn't count.
+- **A change request on one song is an option for that song,** not a new rule. A lesson goes
+  into `lessons.md` only after the user approves the result.
+- **Size**: trim silence at both ends; cut repeated pattern positions to fit a limit.
 
 ## 4. Reference files
 
 - `references/sources.md` - per source type: MOD, MIDI, VGM chips, SID, NSF, voice samples.
 - `references/chips.md` - SN, AY and SID targets: ranges, noise, volume, prepare tool quirks.
-- `references/techniques.md` - the techniques above in depth, with the reasons.
+- `references/lessons.md` - exceptions: symptom -> what to try, when the baseline isn't enough.
+- `references/techniques.md` - techniques in depth, with the reasons.
 - `references/tools.md` - toolchain command reference and gotchas.
 
 ## 5. Scripts (in `scripts/`)
 
 Levels: `balance.py` (perceived-prominence balance; run before rest fills).
-Analysis: `modinfo.py`, `sampletune.py`, `chanstats.py`, `instlevels.py`, `findloop.py`,
+Analysis: `modinfo.py`, `sampletune.py`, `tunecheck.py`, `chanstats.py`, `instlevels.py`, `findloop.py`,
 `detunetest.py`, `checkpsg.py`, `notes.py`.
 Editing (each keeps a `.old` backup): `foldoctave.py`, `newestwins.py`, `scalesection.py`,
 `truncrows.py`.

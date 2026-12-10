@@ -22,7 +22,16 @@ Reconnaissance:
   sampletune.py below read ProTracker MODs only.
 - `modinfo.py song.mod -positions` - samples, which instrument plays on which channel,
   per-order-position instrument table with start rows (60hz), effects used.
+  Its row numbers are an estimate: on modules with slow speed commands (F10-F1F) they drift far
+  off (104k vs 38k rows). For cutting or folding by position, take the rows from the player
+  itself: `mod2psg -positions song.mod` prints the output row each order position starts at.
 - `sampletune.py song.mod` - real pitch of each sample and suggested `-tuneins`.
+- `tunecheck.py song.mod <bass channel> [ins=measured ...]` - whether a sample's measured
+  non-octave tuning is real: each instrument's consonance with the bass as written and
+  transposed, plus the octave that puts it in the SN range. Round measured tunings to whole
+  octaves unless both this and the measurement say otherwise (ProTracker MODs).
+- 4 channels, one of them drums (or drums on one channel plus a few stray notes): map the
+  three music channels straight to the three tone channels - see SKILL.md.
 - Instrument names often say what they are ("bassdrum", "snare", "Sp..." for speech) - but
   verify from the sample data: a "440THICK-BK" turned out to be a kick drum (pitch falling
   150->60Hz over 7 frames); a "kraftsmatter" was a 3-frame tick.
@@ -264,21 +273,55 @@ song.nsf out.vgm`, then `vgm_nes2psg out.vgm`. Find the loop as for SID. Expansi
 
 ## Voice samples and drum loops inside MODs
 
+First decide what each unnamed sample is - a wrong call is a mess (voice2psg on a drumbeat):
+- A run of instruments each triggered once in sequence on one channel, all on the same note
+  and evenly spaced (one per beat), is a beat cut into slices - drums (loops), even when the
+  slices are smooth and bassy (low zero-crossing rate, a measurable pitch: the kick and bass
+  inside the loop). Seen: 7 slices at A#4, one every 8 rows - called a vocal, it was a drumbeat.
+- Voice: few triggers, at phrase points, long one-shots; a name or the song says so.
+- Measures can't always tell: a song-ending "chord of hits" (three one-shots, each on all four
+  channels at once) was a voice - the user heard it, the pitch/noise numbers said drum hits.
+- When unsure, ask the user what they hear at that time.
+
 mod2psg renders a speech sample as one fixed pitch with an envelope - a monotone buzz. Better:
 1. Mute them in mod2psg (`-volins <n> 0`).
 2. `extractvoice.py song.mod voice <ins,list>` - a WAV per (instrument, period) used, at the
    rate the MOD plays it (pitch and speed come out right).
-3. Voices: `voice2psg.py -channels 2 -mode lpc -noise v05_226.wav` (LPC formant
-   tracking: channels follow F1/F2, snapped to the speaker's harmonics; consonants as noise).
-   The old C `voice2psg.exe` picks the loudest FFT bins - both channels often land on the
-   same peak and swap order every frame; the Python version (formerly `voice2psg_proto.py`)
-   is clearly more intelligible.
+3. Voices: `voice2psg.py -channels 2 -mode peaks -noise -noisegain 1 v05_226.wav` - two
+   channels on the strongest spectral peaks (sorted by frequency, minimum spacing), consonants
+   as noise at a third of the default level. A listening test on MOD speech (8-bit samples,
+   8kHz or lower, early-80s hardware: a robotic title, "ha ha", "It's new", "Jack the groove",
+   a phone announcer) chose this in 4 of 5 over `-mode lpc` (formant tracking, snapped to the
+   speaker's harmonics), which came out muddy and warbly on them - formant tracking needs
+   detail these recordings don't have. Full-level noise (default 3.0) hit too hard on a noisy
+   phone recording; 1.0 put the consonants behind the voice. A third channel scored better
+   objectively but takes the bass away - two channels keep the music going, and the voices are
+   there to complement the music, not talk over it (no ducking). `-win 1` (sharper timing)
+   added stray tones. Robotic or very short samples stay hard to understand at any setting.
+   The old C `voice2psg.exe` picks the loudest FFT bins with no spacing - both channels often
+   land on the same peak and swap order every frame. To compare settings objectively, render
+   each through prepare4SN + `testPlayer -wav` and score against the original with STOI
+   (relative only: it favours peak picking and can't hear how speech-like a result is) - then
+   let the user listen.
 4. Drum loops / breakbeats (a long sample retriggered every bar, envelope full of dips,
    aperiodic): `drums2noise.py v04_190.wav` - per frame kick/snare/hat classification
    to noise rates 64/32/16 with retrigger flags.
 5. `splicevoice.py song.mod voice <rows> <ins,list> <peak> <prefix>` places each phrase at its
    trigger rows, honours MOD volume commands and note cutoffs (stutters work), louder voice
-   wins on overlap. Outputs `<prefix>_ton00/01` and `_noi02`.
-6. Put the voice tracks on channels where the music is quiet during speech (check with
-   chanstats); underlay the music under them; merge voice noise into the noise channel.
+   wins on overlap. Outputs `<prefix>_ton00/01` and `_noi02`. Use `-newest` (user rule): when
+   phrases overlap the newest wins fully - each phrase needs both tones and the noise, and two
+   mixed frame by frame are nonsense. A voice doesn't count while it is silent: an echo
+   triggered at volume 0 and raised for its last word ("now wait a minute" ... "minute") takes
+   over only from the row it becomes audible.
+6. Arrange and convert the music first, then lay the voices over it: each phrase takes the
+   tones resting under it, else the least important part (third part, then bass, the melody
+   last); merge voice noise into the noise channel. Where the voice plays, it dominates.
 Check timing alignment (splice frame vs a mod2psg drum onset) before trusting it.
+
+S3M / XM / IT (and anything else libxmp reads): extractvoice and splicevoice parse MODs only.
+Use `mod2psg -alltone -solowav <ins,list> solo.wav song.s3m` instead - it writes the audio of
+just those instruments (all channels mixed, 44100Hz mono, 735 samples per 60hz row), already at
+their trigger points with the module's own pitch, volume commands, cuts and effects. Run
+voice2psg (or drums2noise) on the whole render: its output rows line up with the import, so no
+splicing is needed - pad or cut it to the song's length and use the rows where it sounds. Works
+for MODs too (no per-phrase normalizing - the module's own levels).

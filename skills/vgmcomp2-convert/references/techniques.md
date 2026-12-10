@@ -2,6 +2,8 @@
 
 ## Contents
 - Measuring sample tuning
+- Quiet second lines in a top-note pick
+- Size limits
 - Octaves and the chip floor
 - Unisons: combine or detune
 - Alternating melodies and monophonic merges
@@ -29,6 +31,45 @@ and some are off-key.
   (e.g. all 15-25 cents flat), so exact factors keep them in tune with each other and with
   the original as heard.
 Confirm afterwards with `notes.py` (the cents column shows consistent offsets across parts).
+- First ask whether a non-octave tuning is needed at all: the composer tuned the samples
+  against the note data by ear, so as written they are in tune with each other. Use
+  `tunecheck.py` - only when the note data fits a transposition clearly better AND the
+  measured pitch agrees, tune to another note; otherwise round to whole octaves. (A lead tuned
+  to its measured +112 cents was a semitone sharp - 90% consonant as written, 35% as tuned.)
+- tunecheck's reference channel can mislead: when it mixes several samples (one of them off
+  itself) or the instrument shares that channel, score the instrument against one confirmed
+  part at a time, with that part's own correction applied. Two samples of one line (two bass
+  samples alternating on a channel) measured +-2 cents each and an exact musical interval
+  apart (a minor third + octave) are strong evidence - confirm with the note data against the
+  other parts (+3 semitones beat as written against every part) and tune.
+- A chord stab written on one note can't be tested on note data: use its measured root when
+  the pitch tracker (voice2psg on the extracted sample) shows the same note.
+- Two measurements that disagree by 5-15 cents (sampletune vs `mod2psg -tunereport`): check
+  the parts against each other in the result (cents off equal temperament per channel, or
+  between two channels on the same rows). A tiny looped waveform (a 128-sample loop) has an
+  exact pitch, rate / loop length - use it as the reference. In one tune the audio measure put
+  the lead 12 cents under sampletune; the lead sat 10-30 cents flat of the bass ("really out of
+  tune"); sampletune's values put both within 0-5 cents.
+
+## Quiet second lines in a top-note pick
+
+(Only when picking voices at all - when a module's lines fit the chip they can map straight,
+see SKILL.md, and such a line keeps its own channel.) A module often plays a counter-melody with the lead's own sound at low volume (volume commands,
+or a sample whose default volume is 20) on another channel. A top-note pick across the lead's
+channels grabs its notes whenever they sound, and as they decay around the pick's -minvol (16)
+they flicker in and out of the lead ("the high notes drop in and out"). Look at the note peak
+volumes per channel: a channel whose notes all peak far under the lead's is that line. Give it
+its own part (the third part, with the chords in its rests, picked with a low -minvol so its
+decays hold, raised to the part level and above the chords) and use it as a fill in the lead's
+rests where it carries the tune. Keep the part holding it from a whole-octave move made for its
+other material - it would then play an octave over its own copy in the lead's rests.
+
+## Size limits
+
+When a target has a size limit, cut whole pattern positions (module boundaries keep the
+rhythm): first positions repeating an earlier pattern, then near-repeats (85%+ of the cells in
+the music channels the same as an earlier pattern - variations of a section). Bridge 1-2 row
+holes at the splices (`despeckle -bridge 2` after cutting).
 
 ## Octaves and the chip floor
 
@@ -38,7 +79,26 @@ SN can't go below ~109Hz. Choices for a low line:
 - Fold only the outliers (`foldoctave.py`): best when most notes already fit, or when a
   whole-line shift would land the bass on top of another part's register (a bass moved onto
   a riff's C4 gave thousands of unisons and stopped sounding like a bass - keep it low and
-  fold).
+  fold). Fold by phrase (`foldoctave.py 0x3ff -min 107 -phrase 8`): a run of notes with no
+  8-row rest moves up as a whole when it fits under the ceiling, so a melody dipping under A2
+  (G2 F2 G2 A2 in a phrase around A#3) keeps its shape - folded note by note, those few notes
+  jumped an octave and sounded out of place. Notes still out of range fold singly.
+  Add `-leap 7`: only the notes joined to the out-of-range ones by steps under a fifth move,
+  ending at a leap (which the move makes smaller). Without it, a lead that plays for minutes
+  with no 8-row rest is one phrase, and one low note moved the whole lead up an octave. Use the
+  same options for notes over the ceiling (`foldoctave.py 0xffff -min 107 -phrase 8 -leap 7`):
+  a high lead climbing over B5 then comes down a phrase at a time, not a note at a time.
+- Fold by pattern (`foldoctave.py 0x3ff -min 107 -spans a-b,c-d,...` with the module's
+  order-position rows from `modinfo.py -positions`): each span moves by whole octaves as a
+  unit when it all fits. For a bass bouncing octaves with no rest (A2 A3 A2 A3...) phrase
+  folding can't help (one phrase = the whole song; with -leap every octave jump splits it, so
+  only the low notes move and the bounce flattens to repeated notes). By pattern, the bounce
+  keeps its shape and only the patterns that dip under the floor move. Check how many spans
+  moved: when nearly all do, just import the line an octave higher.
+- Two parts in unison under the floor (a guitar doubling the bass riff): moving both by the
+  same octaves keeps them in unison and the dupe pass mutes the bass. Import the upper part an
+  octave higher than the bass ends up (`-tuneins` factor halved per octave) so the riff sits an
+  octave over the bass.
 - `cliptones` clamps to the limit = wrong pitch. Avoid - EXCEPT for a bass with only a few
   short, infrequent notes below the floor: the ear doesn't hear a low bass note's exact pitch,
   so clipping those few beats moving the whole line (rule used: up to 15% of its sounding rows).
@@ -56,12 +116,27 @@ SN can't go below ~109Hz. Choices for a low line:
 The top end: an SN counter step is ~1731*0.5/counter cents, so above ~C7 (counter < 53) notes
 are 15-30 cents off - a bell part at A#6-A#7 sounded plainly out of tune. A line whose median is
 above ~A5 is also shrill as a square (a MIDI flute/strings melody at C6 was "too high pitched"):
-move it down an octave (and its octave-below doubling with it, or they merge), and fold the few
-notes above C7 down (`foldoctave.py 0xffff -min 53`). A part filling another line's rests
+move it down an octave (and its octave-below doubling with it, or they merge), and fold the
+notes from C6 up down an octave (`foldoctave.py 0xffff -min 107`) - the user's rule: octave 6
+and above (testPlayer's names) should be avoided where possible, they rarely sound good. A
+whistle folded down from octave 6 was still piercing at A#5-B5 - take 4-5dB off notes above A5.
+Fold again after any later octave move (a bass moved up two octaves took melody notes that
+shared its channel to F#6). A part filling another line's rests
 belongs in that line's register: move it by whole octaves to the octave nearest the line.
 Do octave folds BEFORE unison removal, so folded notes are checked too.
 
 ## Unisons: combine or detune
+
+Which channel keeps a doubled note matters as much as merging it:
+- Plain (no flag): the first channel keeps every doubled note at the louder volume - right
+  for an echo channel (a quiet copy of the lead a few rows later). With `-newest` each echo
+  strike took over the lead's still-held note at the echo's level (the lead dipped).
+- `-newest`: short notes struck over a held note on the same pitch (a bass under held chord
+  samples) keep their attacks.
+- `-keep`: a drone held by several parts stays on one channel.
+- A part that only doubles another's roots (a sub note under an octave-bouncing bass) and has
+  no free register on the chip (under the floor, an octave up inside the bass, two up inside
+  the lead - 1405 collisions) is better left out than chopped by the merge.
 
 Two channels on the same - or NEARLY the same - counter interfere audibly: square waves 1-2
 counts apart drift slowly in and out of phase, so a held note swells and vanishes over
@@ -77,6 +152,12 @@ seconds (a 1-count difference at D3 is ~2 cents: a ~5 second cancel cycle). Deci
   between channels as they come and go (heard, and it compresses worse). Order
   matters: the first file keeps its notes - make that the more important part. Run it between
   every pair of the final parts (0-1, 0-2, 1-2).
+  -keep has a catch: a held pad or chug on the bass's roots wins every note the bass strikes
+  while it holds, so a sequenced bass loses its strikes (1000+ rows on a Jarre-style sequence
+  under a string pad, and on a rhythm guitar chugging the bass's roots). When both have to
+  move up into the same SN register (the floor leaves no room for an octave between them),
+  run that pair bass first without -keep (`cleardupes ... bass third`): the third part rests
+  on the doubled notes, the bass keeps its rhythm.
 - Vibrato is not a duplicate: a vibrato note sweeping across a steady note on the same
   pitch is a deliberate (chorus-like) sound - keep both when the channel can be spared.
   That is what `-minrun 3` protects (the crossing only matches for 1-2 rows at a time).
@@ -248,3 +329,27 @@ patterns against the MIDI/MOD, or one section of the tune against another). Repo
 measured and what you can't know (you can't hear it). Give the testPlayer command. When the
 user reports a problem, locate it in rows, inspect the raw files around it, find the cause,
 and fix the cause - not just the symptom.
+
+## Don't drop notes you can afford to play
+
+Trackers spread concurrent parts over channels (cross-fading pads on two channels, a drone on a
+third, background parts that only some sections have). After the main arrangement, wherever an
+output tone rests (6+ rows), let it play a module channel's notes that no line is playing - the
+same note in the same octave counts as played, an octave doubling does not (it is a part of its
+own). Runs of 3+ rows only, no blips. User: "Try not to drop notes when you can afford to play
+them ... mods often use multiple channels for concurrency." Missed this way: a cross-faded intro
+reduced to one channel, a song's background music gone from one section on.
+
+The SN's tones are identical - no tone has to belong to a role. Fixed roles (tone 0 = melody,
+tone 2 = bass) were what dropped notes: a lead entering over one of two cross-fading pads while
+another tone sat empty, a melody muted under a bass moved up onto it. Allocate instead: each part
+on each module channel is a stream (tuned, outliers folded, at its part's level); row by row rank
+the sounding streams (part priority - melody first - then louder), merge unisons (within ~20
+cents, not a fixed count: 2 counts is 7 cents on a low bass, and a module's chorus doubling 13
+cents apart flickered between one tone and two) into the higher-ranked one, give the top three a
+tone. A stream keeps its tone while it plays; a new one
+takes any free tone; a note drops only when three higher-ranked notes are sounding. When a held
+note would lose its tone while another ends within 2 rows, cut that ending note's tail instead -
+but a note bending or with vibrato is not ending (judge by the pitch staying within ~6%), and a
+unison already merged is already sounding (swapping it in once doubled a note and dropped a
+vibrato note for a row).

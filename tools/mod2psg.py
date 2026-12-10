@@ -135,7 +135,7 @@ def yin(x, rate=44100, fmin=40, fmax=2500, th=0.12):
     cm = np.concatenate([[1], dd[1:] * np.arange(1, tmax) / np.maximum(np.cumsum(dd[1:]), 1e-9)])
     for t in range(tmin, tmax - 1):
         if cm[t] < th:
-            while t + 1 < tmax and cm[t + 1] < cm[t]:
+            while t + 2 < tmax and cm[t + 1] < cm[t]:     # stop one short: the parabola needs t + 1
                 t += 1
             p0, q, r = cm[t - 1], cm[t], cm[t + 1]
             den = p0 - 2 * q + r
@@ -189,8 +189,8 @@ class Detector:
 
 def usage():
     out("mod2psg [-q] [-d] [-o <n>] [-add <n>] [-speedscale <n>] [-vol <n>] [-volins <ins> <n>]\n")
-    out("        [-tunetone <n>] [-tunenoise <n>] [-tuneins <ins> <n>] [-snr <n>] [-usedrums] [-alltone] [-rms] [-tunereport] [-retrig]\n")
-    out("        [-forcenoise <str>] [-forcetone <str>] [-forcefreq <ins> <n>] <filename>\n")
+    out("        [-tunetone <n>] [-tunenoise <n>] [-tuneins <ins> <n>] [-snr <n>] [-usedrums] [-alltone] [-rms] [-tunereport] [-positions] [-retrig] [-restrike]\n")
+    out("        [-forcenoise <str>] [-forcetone <str>] [-forcefreq <ins> <n>] [-solowav <ins,ins...> <wav>] <filename>\n")
     out(" -q - quieter verbose data\n")
     out(" -d - enable parser debug output\n")
     out(" -o <n> - output only channel <n> (1-max)\n")
@@ -206,14 +206,22 @@ def usage():
     out(" -alltone - every instrument not given with -forcenoise is a tone - no autodetection\n")
     out(" -retrig - mark each new strike on a noise channel with the retrigger flag (the sample\n")
     out("        restarting), so fast drum rolls and repeated hits restart the noise\n")
+    out(" -restrike - a tone note struck again at the same pitch gets a one row dip (-12dB) just\n")
+    out("        before the new strike, so repeated notes are heard as separate notes instead of\n")
+    out("        one held note (smoothvolume -notes keeps the dip)\n")
     out(" -tunereport - measure each instrument's real pitch in the rendered audio (any module\n")
     out("        format) and print its channel use, the notes it plays and the -tuneins that\n")
     out("        makes it sound at that pitch\n")
+    out(" -positions - print the output row each order position starts at, as the player times it\n")
+    out("        (speed / tempo commands as libxmp plays them - for cutting or folding by position)\n")
     out(" -rms - measure volume as the RMS over two rows instead of averaging peak to peak swings\n")
     out("        (steady levels on low notes and rippled samples, where the swing count per row jumps)\n")
     out(" -forcenoise <instrument> - specify the instrument index to force as noise, repeat as needed\n")
     out(" -forcetone <instrument> - specify the instrument index to force as tone, repeat as needed\n")
     out(" -forcefreq <instrument> <freq> - force an instrument to always use a fixed frequency (may be helpful for noise)\n")
+    out(" -solowav <instruments> <wav> - also write the audio of only these instruments (comma separated,\n")
+    out("        all channels mixed, 44100Hz mono, one 60hz row = 735 samples) - voice samples and drum\n")
+    out("        loops for voice2psg / drums2noise in any module format, already at their trigger points\n")
     out(" <filename> - MOD file to read.\n")
     out("\nmod2psg uses the libxmp library and should be able to read anything it can, including\n")
     out("MOD, S3M, XM, IT, MED, MTM, 669, FAR, OKT, PTM, STM, ULT, AMF, DBM, DMF, DSM, MDL, PSM and more.\n")
@@ -241,7 +249,10 @@ def main(argv):
     allTone = False
     rmsVol = False
     tuneReport = False
+    posReport = False
+    posStarts = []      # -positions: (output row, order position, pattern) where each position starts
     retrig = False
+    restrike = False
     snrcutoff = 70
     output = 0
     addout = 0
@@ -250,6 +261,7 @@ def main(argv):
     FreqScale = 2.0
     NoiseScale = 0.5
     songSpeedScale = 1.0
+    soloIns, soloWav = set(), None
 
     def ins_arg(arg, opt, what):
         v = scan_int(argv[arg])
@@ -278,8 +290,12 @@ def main(argv):
             rmsVol = True
         elif a == '-tunereport':
             tuneReport = True
+        elif a == '-positions':
+            posReport = True
         elif a == '-retrig':
             retrig = True
+        elif a == '-restrike':
+            restrike = True
         elif a == '-snr':
             if arg + 1 >= argc:
                 out("Not enough arguments for -snr parameter.\n")
@@ -311,6 +327,17 @@ def main(argv):
                 out("Instrument %d is out of range for %s\n" % (x, a[1:]))
                 return -1
             (forceNoise if a == '-forcenoise' else forceTone)[x] = True
+        elif a == '-solowav':
+            if arg + 2 >= argc:
+                out("Not enough arguments for -solowav parameter.\n")
+                return -1
+            try:
+                soloIns = set(int(x) for x in argv[arg + 1].split(','))
+            except ValueError:
+                out("Failed to parse -solowav instrument list\n")
+                return -1
+            soloWav = argv[arg + 2]
+            arg += 2
         elif a == '-o':
             if arg + 1 >= argc:
                 out("Not enough arguments for -o parameter.\n")
@@ -535,6 +562,7 @@ def main(argv):
     avg = []        # per channel list of average peak to peak per row (or None)
     per = []        # per channel list of (period, sample) per row
     rows = None
+    solo = []           # -solowav: per channel, the rows' audio while a solo instrument plays
     for ch in range(channels):
         for c in range(channels):
             player.mute(c, c != ch)
@@ -556,6 +584,8 @@ def main(argv):
             f = player.frame_info()
             if f.loop_count > 0:
                 break
+            if posReport and ch == 0 and (not posStarts or posStarts[-1][1] != f.pos):
+                posStarts.append((len(a_list), f.pos, f.pattern))
             ci = f.channel_info[ch]
             pcm = np.frombuffer(buf, dtype='<i2')
             if rmsVol:
@@ -579,6 +609,9 @@ def main(argv):
             if smp and ci.sample in smpfix:
                 period *= smpfix[ci.sample]
             p_list.append((period, smp))
+            if soloWav:
+                if len(solo) <= ch: solo.append([])
+                solo[ch].append(pcm.copy() if smp in soloIns else None)
             # a strike: a new sample, or the play position jumped back (not a loop wrapping)
             pos = ci.position
             trig = bool(smp) and ci.volume > 0 and (smp != lastsmp or (pos < lastpos and not (
@@ -608,6 +641,20 @@ def main(argv):
     if verbose:
         out("\n")
     rows = rows or 0
+    if soloWav:
+        import wave
+        mix = np.zeros(rows * blocksize, dtype=np.int32)
+        for c in solo:
+            for r, pcm in enumerate(c[:rows]):
+                if pcm is not None:
+                    mix[r * blocksize:(r + 1) * blocksize] += pcm
+        with wave.open(soloWav, 'wb') as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(44100)
+            w.writeframes(np.clip(mix, -32768, 32767).astype('<i2').tobytes())
+        if verbose:
+            out("Wrote instruments %s solo to %s (%d rows)\n" % (','.join(map(str, sorted(soloIns))), soloWav, rows))
 
     def volume(a, smp, scale):
         if a is None:
@@ -647,6 +694,10 @@ def main(argv):
                 smp, nm, use, med, len(m), spread, note(counter_freq(lo, smp, med)),
                 note(counter_freq(hi, smp, med)), ', NOISE' if isNoise[smp] else ''))
 
+    if posReport:
+        for row, pos, pat in posStarts:
+            out("position %d pattern %d starts at row %d\n" % (pos, pat, row))
+
     if bAutoVol:
         # calculate a volume scale ratio to max out the song
         maxVol = 0
@@ -683,6 +734,13 @@ def main(argv):
                     tone_t[r], tone_v[r] = period, vol
             if debug2:
                 dbg_rows[r].append("P:%5d V:%5d %s - " % (period, vol, "?" if not smp else "N" if isNoise[smp] else " "))
+        if restrike:
+            # the SN has no sample restart: a same-pitch strike right after the last one would
+            # just continue it - dip the row before so the new attack is heard
+            for r in range(1, rows):
+                a, b = tone_t[r - 1], tone_t[r]
+                if trg[ch][r] and tone_v[r - 1] and tone_v[r] and a and b and abs(a - b) <= 0.03 * min(a, b):
+                    tone_v[r - 1] = max(1, tone_v[r - 1] // 4)
         outTone[ch], outVol[ch] = tone_t, tone_v
         outTone[ch + MAX_CHANNELS], outVol[ch + MAX_CHANNELS] = noise_t, noise_v
     if debug2:

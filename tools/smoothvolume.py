@@ -14,7 +14,7 @@ def main(argv):
     out("VGMComp2 Volume Smoothing Tool - v20200919 (Python)\n\n")
 
     if len(argv) < 2:
-        out("smoothvolume [-hermite|-cubic|-notes [-window <n>]] <channel input>\n")
+        out("smoothvolume [-hermite|-cubic|-notes [-window <n>] [-restrike]] <channel input>\n")
         out("Performs a smoothing function on the volume component.\n")
         out("Original file is renamed to " + RENAME + "\n")
         out("-hermite - Use a Hermite interpolation instead of average\n")
@@ -25,9 +25,11 @@ def main(argv):
         out("         kept (a jump to over twice the level is a re-strike). For sampled sources\n")
         out("         (mod2psg) whose volume ripples row to row.\n")
         out("-window <n> - with -notes, rows averaged (odd, default 5)\n")
+        out("-restrike - with -notes, a one row dip to under half right before a re-strike of the\n")
+        out("         same note (mod2psg -restrike) is kept, not averaged away\n")
         return 1
 
-    opts = {'mode': MODE_AVERAGE, 'notes': False, 'window': 5, 'want': False}
+    opts = {'mode': MODE_AVERAGE, 'notes': False, 'window': 5, 'want': False, 'restrike': False}
 
     def opt(a):
         if opts['want']:
@@ -38,6 +40,8 @@ def main(argv):
             opts['notes'] = True
         elif a == '-window':
             opts['want'] = True
+        elif a == '-restrike':
+            opts['restrike'] = True
         elif a == '-hermite':
             opts['mode'] = MODE_HERMITE
             out("Using Hermite interpolation\n")
@@ -82,8 +86,12 @@ def main(argv):
             # vibrato and slides stay one note: a step under a quarter tone from the previous row
             # (3%) continues it
             # a jump to over twice the level (and 24+ up) is a re-strike of the same note
+            # -restrike: a one row drop to under half with a re-strike after it (mod2psg -restrike)
+            # is a note boundary too - the dip is kept, not averaged away
             while end + 1 < row and orig[end + 1] and samenote(dat[end], dat[end + 1]) and \
-                    not (orig[end + 1] > 2 * orig[end] and orig[end + 1] >= orig[end] + 24):
+                    not (orig[end + 1] > 2 * orig[end] and orig[end + 1] >= orig[end] + 24) and \
+                    not (opts['restrike'] and end + 2 < row and 2 * orig[end + 1] < orig[end] and orig[end + 2] > 2 * orig[end + 1]
+                         and orig[end + 2] >= orig[end + 1] + 24 and samenote(dat[end + 1], dat[end + 2])):
                 end += 1
             for k in range(idx + 1, end + 1):
                 a, b = max(idx + 1, k - half), min(end, k + half)

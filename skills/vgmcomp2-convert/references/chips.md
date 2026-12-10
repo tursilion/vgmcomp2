@@ -17,6 +17,11 @@ one prepared file of 4 channels per row (tone,vol x3 + noise,vol). Name it for t
   3's frequency. Using channel 3 costs a tone voice, so map drums to the fixed rates
   (`fixsnnoise`, or `-forcefreq` in mod2psg). Periodic noise at a tracked rate can play
   bass (`bass2noise`) if the noise channel is otherwise free.
+  The tracked rate comes from the third tone channel (channel 2 counting from 0) - a hardware
+  requirement. prepare4SN takes any noise rate that isn't 16/32/64 as tuned noise and moves a
+  note off channel 2, row by row, to a free channel (nearest fixed rate when none is free).
+  A note held across tuned-noise hits then hops channels: move whole notes off channel 2
+  before preparing. Tuned white noise ~3 octaves over a synth tom's note sounds like the tom.
 - Identical counters on two channels can interfere audibly - see unisons in techniques.
 - prepare4SN counts "tones clipped" on silent rows too (rests that keep an old low counter);
   check which rows before worrying.

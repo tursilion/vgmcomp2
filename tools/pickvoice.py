@@ -20,7 +20,8 @@ from vgmlib import out, open_inputs, read_channels, write_channel, muted, atoi
 
 
 def usage():
-    out("pickvoice [-low] [-rank <n> [-strict]] [-sparse|-busy [-window <rows>]] [-minvol <n>] [-min <counter>] [-max <counter>]\n")
+    out("pickvoice [-low] [-rank <n> [-strict]] [-minvoices <n>] [-sparse|-busy [-window <rows>]] [-minvol <n>]\n")
+    out("          [-min <counter>] [-max <counter>]\n")
     out("          <out> <in1> <in2> [...]\n")
     out("Writes the highest sounding note of the input channels on every row to a new file\n")
     out("(the inputs are not changed).\n")
@@ -32,6 +33,9 @@ def usage():
     out("              recently struck notes of a ringing piano (80: about the first second).\n")
     out("-strict - with -rank n, rows with fewer than n notes sounding are silent (a second part\n")
     out("          that rests when only the first plays, so the channel is free for a fill)\n")
+    out("-minvoices <n> - rows with fewer than n notes sounding are silent: -low -minvoices 2 is the\n")
+    out("          bottom of a chord only where there is a chord (a fill from the part another line\n")
+    out("          takes the top of - with one note sounding both picks are the same note)\n")
     out("-sparse - the input with the fewest note starts nearby instead of the highest\n")
     out("          (a melody among fast riffs and arpeggios); ties go to the highest note\n")
     out("-busy - the input with the most note starts nearby (the riff or arpeggio)\n")
@@ -47,6 +51,7 @@ def main(argv):
     rank = 1
     activity = 0            # -1 sparse, +1 busy
     strict = False
+    minvoices = 1
     window = 60
     minvol = 16
     cmin, cmax = 0, 0xffff
@@ -63,6 +68,9 @@ def main(argv):
                 cmin = int(argv[arg], 0)
             else:
                 cmax = int(argv[arg], 0)
+        elif argv[arg] == '-minvoices' and arg + 1 < len(argv):
+            arg += 1
+            minvoices = max(1, atoi(argv[arg]))
         elif argv[arg] == '-strict':
             strict = True
         elif argv[arg] in ('-sparse', '-busy'):
@@ -116,8 +124,9 @@ def main(argv):
         live.sort(key=lambda c: dat[c][idx] & 0xffff, reverse=low)
         if activity:
             live.sort(key=lambda c: activity * -starts(c, idx))      # stable: ties keep pitch order
-        best = live[min(rank, len(live)) - 1] if live and (len(live) >= rank or not strict) else -1
-        if best < 0 and not (strict and live):
+        few = 0 < len(live) < minvoices
+        best = live[min(rank, len(live)) - 1] if live and not few and (len(live) >= rank or not strict) else -1
+        if best < 0 and not (strict and live) and not few:
             # nothing loud enough: keep the quiet remains of the voice we followed
             for c in range(len(names)):
                 if not muted(dat[c][idx], vol[c][idx]) and idx and (dat[c][idx] & 0xffff) == (od[idx - 1] & 0xffff) \

@@ -19,6 +19,8 @@
 #                   pre-emphasized spectrum (default 0.5; 1.0 = linear like the original)
 #   -maxfreq <n>    highest frequency considered (default 4000)
 #   -spacing <f>    minimum ratio between two picked peaks (default 1.12, ~2 semitones)
+#   -win <n>        analysis window in 1/60s frames (default 2; 1 = sharper consonant timing,
+#                   coarser frequency resolution)
 #   -add <n>        add n to output channel numbers
 #   -q              quiet
 # options kept from the original C version:
@@ -123,7 +125,7 @@ def main():
     args = sys.argv[1:]
     opt = dict(channels=3, mode='peaks', emph=0.7, sort=True, smooth=True, noise=False,
                maxfreq=4000, spacing=1.12, add=0, quiet=False,
-               noisegain=3.0, snap=True, relpow=0.5, output=0, speedscale=1.0, volume=4.0)
+               noisegain=3.0, snap=True, relpow=0.5, output=0, speedscale=1.0, volume=4.0, win=2)
     while args and args[0].startswith('-'):
         a = args.pop(0)
         if a == '-channels': opt['channels'] = int(args.pop(0))
@@ -138,6 +140,7 @@ def main():
         elif a == '-maxfreq': opt['maxfreq'] = int(args.pop(0))
         elif a == '-spacing': opt['spacing'] = float(args.pop(0))
         elif a == '-add': opt['add'] = int(args.pop(0))
+        elif a == '-win': opt['win'] = max(1, int(args.pop(0)))
         elif a == '-q': opt['quiet'] = True
         elif a == '-d': pass
         elif a == '-o': opt['output'] = int(args.pop(0))
@@ -152,6 +155,8 @@ def main():
             raise SystemExit(''.join(l[2:] for l in f.readlines()[1:40] if l.startswith('#')))
     fn = args[0]
     N = opt['channels']
+    global WIN
+    WIN = HOP * opt['win']
     x = readwav(fn, opt['speedscale'])
     srcnyq = readwav.nyquist
     # brightness thresholds scale with the source's bandwidth (an 8kHz sample has no 's' above
