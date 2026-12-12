@@ -189,7 +189,7 @@ class Detector:
 
 def usage():
     out("mod2psg [-q] [-d] [-o <n>] [-add <n>] [-speedscale <n>] [-vol <n>] [-volins <ins> <n>]\n")
-    out("        [-tunetone <n>] [-tunenoise <n>] [-tuneins <ins> <n>] [-snr <n>] [-usedrums] [-alltone] [-rms] [-tunereport] [-positions] [-retrig] [-restrike]\n")
+    out("        [-tunetone <n>] [-tunenoise <n>] [-tuneins <ins> <n>] [-snr <n>] [-usedrums] [-alltone] [-rms] [-chanvol <ins,...>] [-tunereport] [-positions] [-retrig] [-restrike]\n")
     out("        [-forcenoise <str>] [-forcetone <str>] [-forcefreq <ins> <n>] [-solowav <ins,ins...> <wav>] <filename>\n")
     out(" -q - quieter verbose data\n")
     out(" -d - enable parser debug output\n")
@@ -206,14 +206,18 @@ def usage():
     out(" -alltone - every instrument not given with -forcenoise is a tone - no autodetection\n")
     out(" -retrig - mark each new strike on a noise channel with the retrigger flag (the sample\n")
     out("        restarting), so fast drum rolls and repeated hits restart the noise\n")
-    out(" -restrike - a tone note struck again at the same pitch gets a one row dip (-12dB) just\n")
-    out("        before the new strike, so repeated notes are heard as separate notes instead of\n")
-    out("        one held note (smoothvolume -notes keeps the dip)\n")
+    out(" -restrike - a tone note struck again at the same pitch gets a one row dip (-18dB) just\n")
+    out("        before the new strike (which starts at its peak level), so repeated notes are heard\n")
+    out("        as separate notes instead of one held note (smoothvolume -notes keeps the dip)\n")
     out(" -tunereport - measure each instrument's real pitch in the rendered audio (any module\n")
     out("        format) and print its channel use, the notes it plays and the -tuneins that\n")
     out("        makes it sound at that pitch\n")
     out(" -positions - print the output row each order position starts at, as the player times it\n")
     out("        (speed / tempo commands as libxmp plays them - for cutting or folding by position)\n")
+    out(" -chanvol <ins,...> - these instruments' volume is the module's channel volume (scaled to\n")
+    out("     the measured level) instead of the audio's: one-cycle waveforms swapped mid-note (a pulse\n")
+    out("     width sweep) change the measured level with the duty cycle - heard as a fade; also\n")
+    out("     restores blank samples (a rip that lost them) at their programmed volume\n")
     out(" -rms - measure volume as the RMS over two rows instead of averaging peak to peak swings\n")
     out("        (steady levels on low notes and rippled samples, where the swing count per row jumps)\n")
     out(" -forcenoise <instrument> - specify the instrument index to force as noise, repeat as needed\n")
@@ -262,6 +266,7 @@ def main(argv):
     NoiseScale = 0.5
     songSpeedScale = 1.0
     soloIns, soloWav = set(), None
+    chanVolIns = set()
 
     def ins_arg(arg, opt, what):
         v = scan_int(argv[arg])
@@ -327,6 +332,16 @@ def main(argv):
                 out("Instrument %d is out of range for %s\n" % (x, a[1:]))
                 return -1
             (forceNoise if a == '-forcenoise' else forceTone)[x] = True
+        elif a == '-chanvol':
+            if arg + 1 >= argc:
+                out("Not enough arguments for -chanvol parameter.\n")
+                return -1
+            try:
+                chanVolIns = set(int(x) for x in argv[arg + 1].split(','))
+            except ValueError:
+                out("Failed to parse -chanvol instrument list\n")
+                return -1
+            arg += 1
         elif a == '-solowav':
             if arg + 2 >= argc:
                 out("Not enough arguments for -solowav parameter.\n")
@@ -560,6 +575,7 @@ def main(argv):
     tr_use, tr_per, tr_meas = {}, {}, {}     # tunereport: uses per channel, periods, measurements
     trg = []        # per channel list: a strike on this row (-retrig)
     avg = []        # per channel list of average peak to peak per row (or None)
+    cvol = []       # per channel list of libxmp channel volumes per row
     per = []        # per channel list of (period, sample) per row
     rows = None
     solo = []           # -solowav: per channel, the rows' audio while a solo instrument plays
@@ -577,6 +593,7 @@ def main(argv):
         lastpos, lastsmp = 0, 0
         t_list = []         # -retrig: the sample restarted in this row
         a_list = []
+        cv_list = []        # -chanvol: libxmp's channel volume per row
         p_list = []
         while True:
             if not player.play(buf):
@@ -587,6 +604,7 @@ def main(argv):
             if posReport and ch == 0 and (not posStarts or posStarts[-1][1] != f.pos):
                 posStarts.append((len(a_list), f.pos, f.pattern))
             ci = f.channel_info[ch]
+            cv_list.append(ci.volume)
             pcm = np.frombuffer(buf, dtype='<i2')
             if rmsVol:
                 # RMS over this row and the one before (1470 samples - a whole cycle down to
@@ -634,6 +652,7 @@ def main(argv):
         if rows is None or len(a_list) < rows:
             rows = len(a_list)
         avg.append(a_list)
+        cvol.append(cv_list)
         per.append(p_list)
         trg.append(t_list)
         if verbose:
@@ -641,6 +660,27 @@ def main(argv):
     if verbose:
         out("\n")
     rows = rows or 0
+    if chanVolIns:
+        # -chanvol: the measured level of these instruments follows their waveform (a narrow pulse
+        # reads quieter than a square at the same volume); use the channel volume instead, scaled by
+        # the ratio the fullest waveforms measure at (90th percentile of level / channel volume)
+        rat = sorted(avg[c][r] / cvol[c][r] for c in range(channels) for r in range(min(rows, len(avg[c])))
+                     if per[c][r][1] in chanVolIns and avg[c][r] and cvol[c][r] > 0)
+        if not rat:
+            # blank samples (a rip that lost them: all zeros, nothing to measure) - the notes are still
+            # in the module; scale their channel volume like every other instrument measures
+            rat = sorted(avg[c][r] / cvol[c][r] for c in range(channels) for r in range(min(rows, len(avg[c])))
+                         if avg[c][r] and cvol[c][r] > 0)
+        if rat:
+            k = rat[min(len(rat) - 1, len(rat) * 9 // 10)]
+            n = 0
+            for c in range(channels):
+                for r in range(min(rows, len(avg[c]))):
+                    if per[c][r][1] in chanVolIns:
+                        avg[c][r] = cvol[c][r] * k if cvol[c][r] > 0 else None
+                        n += 1
+            if verbose:
+                out("Channel volume used for instruments %s (%d rows)\n" % (','.join(map(str, sorted(chanVolIns))), n))
     if soloWav:
         import wave
         mix = np.zeros(rows * blocksize, dtype=np.int32)
@@ -740,7 +780,10 @@ def main(argv):
             for r in range(1, rows):
                 a, b = tone_t[r - 1], tone_t[r]
                 if trg[ch][r] and tone_v[r - 1] and tone_v[r] and a and b and abs(a - b) <= 0.03 * min(a, b):
-                    tone_v[r - 1] = max(1, tone_v[r - 1] // 4)
+                    # -18dB (a -12dB dip wasn't heard on a chugging bass), and the strike starts at
+                    # its peak: the measured level ramps up over a few rows after the attack
+                    tone_v[r - 1] = max(1, tone_v[r - 1] // 8)
+                    tone_v[r] = max(tone_v[q] for q in range(r, min(rows, r + 4)) if tone_t[q] and abs(tone_t[q] - b) <= 0.03 * b)
         outTone[ch], outVol[ch] = tone_t, tone_v
         outTone[ch + MAX_CHANNELS], outVol[ch + MAX_CHANNELS] = noise_t, noise_v
     if debug2:

@@ -352,4 +352,13 @@ takes any free tone; a note drops only when three higher-ranked notes are soundi
 note would lose its tone while another ends within 2 rows, cut that ending note's tail instead -
 but a note bending or with vibrato is not ending (judge by the pitch staying within ~6%), and a
 unison already merged is already sounding (swapping it in once doubled a note and dropped a
-vibrato note for a row).
+vibrato note for a row). A synth offset that lets two parts share notes is an instrument: detune the whole part
+for the whole song (convert.py pdetune) and keep it out of unison merging - an offset only on the
+colliding rows switches on and off.
+
+### Chord samples with a free channel
+A power-chord (root + fifth) or chord sample normally plays one chosen note. When a tone channel
+is free for long stretches (measure rows free vs busy and how often it switches), add a second
+chord tone as the lowest-ranked part - the fifth when the bass has the root. Smoke: the riff's
+root kept merging into the bass (two notes -> one, heard as a drop); with its fifth the riff stayed
+a chord and the whole riff sounded "much much better". CarTune stayed single-note - per song.

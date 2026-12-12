@@ -77,6 +77,11 @@ not the most mathematically exact one - and expect several tries per song.
   never pushes it out - otherwise crossing chord notes swap every row). A simple
   source (3 note channels + drums) maps straight across the same way. Fixed roles only for a
   reason - the compressor packs across channels, so they rarely save much.
+- **A merged unison is still heard.** The tone channels are identical: one channel playing a
+  frequency is enough to hear it (two in unison only change the level slightly, by their random
+  phase - unpredictable). Merging a same-note doubling never makes a note go missing. When the
+  user hears a note fade or vanish, check its volume first (the level detector misreads some
+  samples - see lessons), not merges or octaves.
 - **A quiet note is still a note.** Discard only fully muted rows. Volume thresholds belong to
   trimming start/end silence and to losing a conflict when no channel is free. Quiet notes may
   take a free channel; they never lead.
@@ -86,8 +91,8 @@ not the most mathematically exact one - and expect several tries per song.
   own mix can still put the bass over the lead - then balance). Voices at their programmed
   level (they are often impacts or exclamations; watch the range they play in). No ducking.
 - **Tune by whole octaves.** A non-octave tuning only when the note data (`tunecheck.py`) and
-  a measured pitch agree. A recorded chord sample plays one note on the chip: its third (the
-  root usually doubles the bass).
+  a measured pitch agree. A recorded chord sample plays one note on the chip, chosen by music
+  theory - usually its third (the root usually doubles the bass), never just its loudest partial.
 - **Octaves change the feel.** Move a line only when it doesn't fit (below the SN floor A2,
   above C6) - by whole line or whole pattern, not note by note. When a move collides with
   another part ask whether the line is needed; if it is and there's room, keep it, and a small
