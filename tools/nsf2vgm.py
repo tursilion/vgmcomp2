@@ -345,10 +345,16 @@ def main():
     samples_per_call = VGM_RATE * speed / 1000000.0
     acc = 0.0
     total = 0
+    stuck = 0
     for f in range(frames):
         if cpu.dmc_dirty:
             dmc_block()
-        cpu.call(nsf.play)
+        # a play routine that never returns would burn MAX_INSTR on every frame (hours for a long
+        # render) - give up after a few frames in a row
+        stuck = stuck + 1 if cpu.call(nsf.play) >= MAX_INSTR else 0
+        if stuck >= 3:
+            print('Error: play routine at $%04X does not return (frame %d) - track not exportable' % (nsf.play, f))
+            sys.exit(1)
         acc += samples_per_call
         wait = int(acc)
         acc -= wait

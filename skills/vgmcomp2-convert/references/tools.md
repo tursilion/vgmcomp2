@@ -15,7 +15,8 @@ periodic, 0x40000 map to channel 3). All channel files of a song must have the s
 | sid2psg -len s [-subtune n] file.sid | length mandatory |
 | voice2psg [-channels n] [-mode peaks\|lpc] [-noise] [-noisegain f] [-win n] file.wav | Python version is the improved one (old exe: loudest FFT bins only); for 8-bit MOD speech use -channels 2 -mode peaks -noise -noisegain 1 (see sources.md); -win 1 = 1/60s analysis window (sharper, more stray tones) |
 | drums2noise file.wav | drum loop sample -> noise channel |
-| nsf2vgm.py | NSF -> VGM for vgm_nes2psg |
+| nsf2vgm.py | NSF -> VGM for vgm_nes2psg; stops with an error when a track's play routine never returns (not exportable) |
+| nesloop [-jitter n] [-cut] ch | loop or end of a frame-locked song (NSF render, console VGM rip): earliest start + shortest period where every row repeats exactly, confirmed for one period (10-30s); -jitter n (default 3) falls back to notes matching within +-n rows (tempo not frame-locked, drifting vibrato); -cut truncates all channels to one pass; prints loop S P / end E / none |
 
 ## Editing tools (most rename the input to an .xxx.old backup)
 | Tool | What it does | Gotcha |

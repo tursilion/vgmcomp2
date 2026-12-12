@@ -313,8 +313,9 @@ channel; detune instead.
 
 ## Lengthless songs and silence
 
-SID and NSF loop forever and have no length. Render 4 minutes, `findloop.py` the tone files,
-then keep intro + one loop with `truncrows.py` so the song ends exactly at the loop point.
+SID and NSF loop forever and have no length. Render 4 minutes, find the loop - `nesloop -cut`
+for NSF and other frame-locked console rips (exact row repeat), `findloop.py` the tone files for
+SID and MIDI - then keep intro + one loop (`truncrows.py`) so the song ends exactly at the loop point.
 `trimsilence -minvol 16 <one channel>` removes silent rows from start/end of the whole song
 (it finds all channels by prefix) - note the row shift if you reference row numbers later.
 Do this for EVERY song, not only lengthless ones: VGM rips often end in seconds of dead air

@@ -42,7 +42,8 @@ is found. Also read `dist/VGMComp2.pdf` / `.docx` there if you need tool details
    - MOD: `scripts/modinfo.py song.mod -positions`, then `scripts/sampletune.py song.mod`.
    - MIDI: list tracks/channels/programs/polyphony (see `references/sources.md`).
    - VGM: `vgm_id`, then import and `scripts/chanstats.py "prefix_*.60hz"`.
-   - SID/NSF: render long (240s), `scripts/findloop.py` to find one pass.
+   - SID/NSF: render long (240s), find one pass - `tools/nesloop -cut` for NSF (exact frame
+     repeat), `scripts/findloop.py` for SID.
 3. **Import** with the right options (`references/sources.md`): force drums to noise at
    fixed rates, tune samples to their true pitch, mute voice samples to render separately.
 4. **Arrange** to the chip's channel count (`references/chips.md`): keep melody, bass, and

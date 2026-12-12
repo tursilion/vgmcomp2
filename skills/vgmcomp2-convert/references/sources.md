@@ -268,8 +268,17 @@ speed, sampled into 60hz rows (so loops don't repeat row-exact - findloop allows
 
 `nsf2vgm.py` (vgmcomp2 `tools/`, or this skill's `scripts/` for older installs) emulates the 6502 (bankswitching,
 NTSC/PAL, DMC sample blocks) and writes an NES VGM: `python nsf2vgm.py -track 1 -len 240
-song.nsf out.vgm`, then `vgm_nes2psg out.vgm`. Find the loop as for SID. Expansion audio
-(VRC6, FDS, ...) is reported and ignored.
+song.nsf out.vgm`, then `vgm_nes2psg out.vgm`. Expansion audio (VRC6, FDS, ...) is reported
+and ignored.
+
+Find the loop with `nesloop` (vgmcomp2 `tools/`), not findloop.py: NES drivers run on the 60Hz
+frame, so a looping song repeats row for row, and an exact match finds the true start (findloop's
+tolerant match failed on NES rips). `nesloop -cut <one channel>` keeps one pass. Render 240s - a
+loop must repeat for one more period (at least 10s) to count. Some drivers (Rare: Battletoads,
+Beetlejuice) run a tempo that is not a whole number of frames or a vibrato that drifts in phase;
+nesloop then falls back to matching notes within +-3 rows. When nothing is found it lists each
+channel's own period - channels that loop independently repeat as a whole only after their least
+common multiple: note it and move on, or render much longer.
 
 ## Voice samples and drum loops inside MODs
 
